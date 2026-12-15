@@ -109,7 +109,7 @@ footer .sep{margin:0 6px;color:#b7c4bc}
 </div>
 </section>
 </main>
-<footer>系統設計 鹽水雅霖<span class="sep">｜</span>累計查詢次數 <span id="visitCount">--</span><span class="sep">｜</span>版本 v1.4<span class="sep">｜</span>資料更新：2026-12-15<span class="sep">｜</span>資料參考：臺南市消防局消防資訊系統
+<footer>系統設計 鹽水雅霖<span class="sep">｜</span>累計查詢次數 <span id="visitCount">--</span><span class="sep">｜</span>版本 v1.5<span class="sep">｜</span>資料更新：2026-12-15<span class="sep">｜</span>資料參考：臺南市消防局消防資訊系統
 <div><button type="button" id="feedbackToggle" aria-expanded="false" aria-controls="feedbackForm">建議及問題回報</button></div>
 <form class="feedback-form" id="feedbackForm" hidden novalidate>
 <label for="feedbackWho">單位／姓名</label>
@@ -508,8 +508,8 @@ if(usageDetails&&usageState){usageDetails.addEventListener("toggle",function(){u
   if(!c){showStatus("請填寫建議／回報內容","err");content.focus();return;}
   submit.disabled=true;submit.textContent="送出中…";showStatus("","");
   var frame=document.createElement("iframe");frame.name="feedbackFrame";frame.style.display="none";document.body.appendChild(frame);
-  var f=document.createElement("form");f.method="POST";f.action="https://formsubmit.co/daling@muse.ai";f.target="feedbackFrame";f.style.display="none";
-  [["單位/姓名",w],["建議/回報內容",c],["_subject","臺南消防第一大隊水源智慧查詢系統-建議回報"],["_template","table"],["_captcha","false"]].forEach(function(p){
+  var f=document.createElement("form");f.method="POST";f.action="https://formsubmit.co/daling@muse.ai";f.target="_self";f.style.display="none";
+  [["單位/姓名",w],["建議/回報內容",c],["_subject","臺南消防第一大隊水源智慧查詢系統-建議回報"],["_template","table"],["_captcha","false"],["_next","https://toyoyogo-cloud.github.io/fire-hydrant-test/?feedback=ok"]].forEach(function(p){
    var inp=document.createElement("input");inp.name=p[0];inp.value=p[1];f.appendChild(inp);});
   document.body.appendChild(f);
   var done=false;
