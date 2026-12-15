@@ -89,7 +89,7 @@
 <h3>查察順序</h3>
 <ol id="stops"></ol>
 <button id="nextNav" disabled>導航至下一支</button>
-<p class="hint">點地圖或 GPS 定位後，清單只顯示附近最近 25 支（依距離排序）；全區模式會特別標註最近 5 支，指定梯次不標註。按「顯示全部」或選擇梯次，清單改依四碼圖號順序排列。實際通行狀況仍以現場及導航為準。</p>
+<p class="hint">點地圖或 GPS 定位後，清單只顯示附近最近 25 支（依距離排序）；全區模式會特別標註最近 5 支，指定梯次不標註。按「顯示全部」或選擇梯次，清單改依編號順序排列，選梯次時地圖只顯示該梯次。實際通行狀況仍以現場及導航為準。</p>
 </div>
 </section>
 </main>
@@ -165,22 +165,42 @@ function updateHydrantNos(){
  if(!map)return;
  $("map").classList.toggle("show-hydrant-nos",map.getZoom()>=15);
 }
-function renderAllMarkers(){
+function renderMarkers(pool,indexOf){
  if(!map||typeof L==="undefined")return;
  markers.forEach(m=>map.removeLayer(m));markers=[];
- hydrants.forEach(h=>{const m=L.marker([h.lat,h.lng],{icon:hydrantIcon(h)}).addTo(map).bindPopup(popupHtml(h));m._hydrantKey=h.mapName+"|"+h.hydrantNo;m._hydrant=h;m.on("click",()=>{if(pickingLocation){pickingLocation=false;setCurrent(h.lat,h.lng,"手動");}});markers.push(m)});
+ pool.forEach(h=>{const m=L.marker([h.lat,h.lng],{icon:hydrantIcon(h)}).addTo(map).bindPopup(popupHtml(h,indexOf?indexOf.get(h.mapName+"|"+h.hydrantNo):null));m._hydrantKey=h.mapName+"|"+h.hydrantNo;m._hydrant=h;m.on("click",()=>{if(pickingLocation){pickingLocation=false;setCurrent(h.lat,h.lng,"手動");}});markers.push(m)});
+}
+function renderAllMarkers(){renderMarkers(hydrants)}
+function zonePool(){const z=$("zone").value||"ALL";return z==="ALL"?hydrants:hydrants.filter(h=>h.type===z)}
+function renderZoneMarkers(){renderMarkers(zonePool())}
+function fitPool(pool){
+ if(!map||!pool.length)return;
+ const bounds=pool.map(h=>[h.lat,h.lng]);
+ if(current)bounds.push([current.lat,current.lng]);
+ map.fitBounds(bounds,{padding:[24,24]});updateHydrantNos();
+}
+function fitCurrentRange(){
+ if(!map||!current)return;
+ if(!rangeCircle)rangeCircle=L.circle([current.lat,current.lng],{radius:300,color:"#1e3a5f",weight:2,dashArray:"6 6",fillColor:"#3b82f6",fillOpacity:.08}).addTo(map);
+ map.fitBounds(rangeCircle.getBounds(),{padding:[6,6]});updateHydrantNos();
 }
 let currentSource="",currentAccuracy=null;
-let listMode="all"; // "nearby"=只顯示附近25支(依距離)；"all"=全部依四碼圖號排序
+let listMode="all"; // "nearby"=只顯示附近25支(依距離)；"all"=全部依編號(hydrantNo)數值排序
 function byMapName(a,b){
  const na=parseInt(a.mapName,10),nb=parseInt(b.mapName,10);
  if(!Number.isNaN(na)&&!Number.isNaN(nb)&&na!==nb)return na-nb;
  return String(a.mapName).localeCompare(String(b.mapName),"en",{numeric:true});
 }
+function byHydrantNo(a,b){
+ const na=parseInt(a.hydrantNo,10),nb=parseInt(b.hydrantNo,10);
+ if(!Number.isNaN(na)&&!Number.isNaN(nb)&&na!==nb)return na-nb;
+ const c=String(a.hydrantNo).localeCompare(String(b.hydrantNo),"en",{numeric:true});
+ return c||byMapName(a,b);
+}
 function updateToggle(){
  const btn=$("toggleListMode");if(!btn)return;
  btn.hidden=!current;
- btn.textContent=listMode==="nearby"?"顯示全部（依圖號排序）":"顯示附近 25 支";
+ btn.textContent=listMode==="nearby"?"顯示全部（依編號排序）":"顯示附近 25 支";
 }
 function updateNearbyStats(pool,shown,nearby){
  const label=$("nearbyLabel"),count=$("nearbyCount");
@@ -189,8 +209,8 @@ function updateNearbyStats(pool,shown,nearby){
  if(!current){label.textContent="尚未設定目前位置";label.className="query";count.textContent="點地圖任一處，顯示附近消防栓";return}
  if(currentSource==="GPS"){label.textContent="目前位置（GPS"+(currentAccuracy?" ±"+Math.round(currentAccuracy)+"m":"")+"）";label.className=""}
  else{label.textContent="目前位置（手動點選）";label.className="query"}
- const within=pool.filter(h=>dist(current,h)<=0.5).length;
- count.textContent="500m 內共 "+within+" 支（"+(nearby?"顯示附近最近 "+shown+" 支":"顯示全部 "+shown+" 支，依圖號排序")+"）";
+ const within=pool.filter(h=>dist(current,h)<=0.3).length;
+ count.textContent="300m 內共 "+within+" 支（"+(nearby?"顯示附近最近 "+shown+" 支":"顯示全部 "+shown+" 支，依編號排序")+"）";
 }
 function renderAllList(){
  const zone=$("zone").value||"ALL";
@@ -200,12 +220,12 @@ function renderAllList(){
  $("nextNav").disabled=true;$("nextNav").textContent="導航至下一支";
  let items,rankOf=null;
  if(nearby){
-  items=pool.slice().sort((a,b)=>dist(current,a)-dist(current,b)||byMapName(a,b)).slice(0,25);
+  items=pool.slice().sort((a,b)=>dist(current,a)-dist(current,b)||byHydrantNo(a,b)).slice(0,25);
  }else{
-  items=pool.slice().sort(byMapName);
+  items=pool.slice().sort(byHydrantNo);
   // 顯示全部時，全區仍標註最近5支（依距離名次）；指定梯次不標註
   if(zone==="ALL"&&current){
-   rankOf=new Map(pool.slice().sort((a,b)=>dist(current,a)-dist(current,b)||byMapName(a,b)).slice(0,5).map((h,i)=>[h.mapName+"|"+h.hydrantNo,i+1]));
+   rankOf=new Map(pool.slice().sort((a,b)=>dist(current,a)-dist(current,b)||byHydrantNo(a,b)).slice(0,5).map((h,i)=>[h.mapName+"|"+h.hydrantNo,i+1]));
   }
  }
  updateNearbyStats(pool,items.length,nearby);
@@ -218,8 +238,11 @@ function renderAllList(){
 }
 $("toggleListMode").onclick=()=>{
  listMode=listMode==="nearby"?"all":"nearby";
+ renderZoneMarkers();
+ if(listMode==="nearby")fitCurrentRange();
+ else if(($("zone").value||"ALL")!=="ALL")fitPool(zonePool());
  renderAllList();
- msg(listMode==="nearby"?"清單已切換為附近最近 25 支（依距離排序）":"清單已顯示全部，依四碼圖號順序排列");
+ msg(listMode==="nearby"?"清單已切換為附近最近 25 支（依距離排序）":"清單已顯示全部，依編號順序排列");
 };
 function msg(t){$("status").textContent=t}
 async function load(){
@@ -275,29 +298,40 @@ function applyUnit(){
  }
 }
 $("unit").onchange=applyUnit;
-$("zone").onchange=()=>{listMode=($("zone").value==="ALL"&&current)?"nearby":"all";renderAllList();};
+$("zone").onchange=()=>{
+ const zone=$("zone").value||"ALL";
+ listMode=(zone==="ALL"&&current)?"nearby":"all";
+ renderZoneMarkers();
+ if(zone==="ALL"){if(current)fitCurrentRange();}
+ else fitPool(zonePool());
+ renderAllList();
+ msg(zone==="ALL"?(current?"全區：地圖放大至目前位置周邊 300 公尺，清單顯示附近最近 25 支":"全區：清單依編號順序排列"):(zone+"：地圖只顯示該梯次，清單依編號順序排列"));
+};
 // ---- GPS 定位：高精度失敗自動改一般精度重試；權限被擋時可手動點地圖 ----
 let currentMarker=null,pickingLocation=false,locating=false;
 let accuracyCircle=null,rangeCircle=null;
 function setCurrent(lat,lng,source,accuracy){
- listMode="nearby";
+ const zone=$("zone").value||"ALL";
+ listMode=zone==="ALL"?"nearby":"all";
  current={lat:lat,lng:lng,name:"目前位置"};
  currentSource=source;currentAccuracy=accuracy||null;
  if(map&&typeof L!=="undefined"){
   if(currentMarker)map.removeLayer(currentMarker);
-  if(accuracyCircle)map.removeLayer(accuracyCircle);
-  if(rangeCircle)map.removeLayer(rangeCircle);
+  if(accuracyCircle){map.removeLayer(accuracyCircle);accuracyCircle=null;}
+  if(rangeCircle){map.removeLayer(rangeCircle);rangeCircle=null;}
   if(source==="GPS"&&accuracy)accuracyCircle=L.circle([lat,lng],{radius:accuracy,color:"#1e3a5f",weight:1,fillColor:"#1e3a5f",fillOpacity:.12}).addTo(map);
-  rangeCircle=L.circle([lat,lng],{radius:500,color:"#1e3a5f",weight:2,dashArray:"6 6",fillColor:"#3b82f6",fillOpacity:.08}).addTo(map);
+  if(zone==="ALL")rangeCircle=L.circle([lat,lng],{radius:300,color:"#1e3a5f",weight:2,dashArray:"6 6",fillColor:"#3b82f6",fillOpacity:.08}).addTo(map);
   currentMarker=L.marker([lat,lng],{icon:personIcon(),zIndexOffset:1000}).addTo(map).bindPopup(source==="GPS"?"目前位置（GPS"+(accuracy?"，±"+Math.round(accuracy)+"m":"")+"）":"目前位置（手動點選）");
-  map.fitBounds(rangeCircle.getBounds(),{padding:[20,20]});updateHydrantNos();
+  if(zone==="ALL"){renderAllMarkers();fitCurrentRange();}
+  else{renderZoneMarkers();fitPool(zonePool());}
  }
- if(markers.length===hydrants.length&&markers.every(m=>m._hydrant))markers.forEach(m=>m.setPopupContent(popupHtml(m._hydrant)));
- else renderAllMarkers();
+ markers.forEach(m=>{if(m._hydrant)m.setPopupContent(popupHtml(m._hydrant))});
  renderAllList();
- msg(source==="GPS"
-  ?"已取得目前位置（GPS"+(accuracy?"，誤差約 "+Math.round(accuracy)+" 公尺":"")+"），下方清單只顯示附近最近 25 支，可選擇全區或指定梯次進行查察"
-  :"已設定目前位置，下方清單只顯示附近最近 25 支（依距離排序），點清單卡片可連動地圖");
+ msg(zone!=="ALL"
+  ?"已取得目前位置，地圖只顯示"+zone+"，下方清單依編號順序排列"
+  :source==="GPS"
+  ?"已取得目前位置（GPS"+(accuracy?"，誤差約 "+Math.round(accuracy)+" 公尺":"")+"），地圖放大至周邊 300 公尺，下方清單只顯示附近最近 25 支"
+  :"已設定目前位置，地圖放大至周邊 300 公尺，下方清單只顯示附近最近 25 支（依距離排序），點清單卡片可連動地圖");
 }
 function gpsErrorText(e){
  if(e&&e.code===1)return "無法取得定位：定位權限被拒絕。在 Safari 請到「設定 → 隱私權與安全性 → 定位服務」確認已開啟，並允許 Safari 網站使用定位，再重新整理頁面試一次。已自動切換手動模式，也可直接在下方地圖點一下你目前所在的位置，方位、距離與排序會照常計算。";
@@ -359,16 +393,17 @@ function googleUrlFromPrevious(origin,destination){
  const d=encodeURIComponent(`${destination.lat},${destination.lng}`);
  return `https://www.google.com/maps/dir/?api=1&origin=${o}&destination=${d}&travelmode=driving`;
 }
-function renderRoute(start,items,routeMeta=null,quickMode=false){
- markers.forEach(m=>map.removeLayer(m));markers=[];
- const bounds=[[start.lat,start.lng]];
- items.forEach((h,i)=>{
-  const m=L.marker([h.lat,h.lng],{icon:hydrantIcon(h)}).addTo(map).bindPopup(popupHtml(h,i));m._hydrantKey=h.mapName+"|"+h.hydrantNo;m._hydrant=h;
-  markers.push(m);bounds.push([h.lat,h.lng]);
- });
- L.marker([start.lat,start.lng],{icon:personIcon(),zIndexOffset:1000}).addTo(map).bindPopup(start.name||"目前位置");
- map.fitBounds(bounds,{padding:[20,20]});updateHydrantNos();
- $("stops").innerHTML=items.map((h,i)=>listItemHtml(h,i,quickMode&&i<5?i+1:0)).join("");listMode=quickMode?"nearby":"all";updateNearbyStats(items,items.length,quickMode);
+function renderRoute(start,items,routeMeta=null,quickMode=false,markerPool=null,statsPool=null){
+ const indexOf=new Map(items.map((h,i)=>[h.mapName+"|"+h.hydrantNo,i]));
+ renderMarkers(markerPool||items,indexOf);
+ if(currentMarker)map.removeLayer(currentMarker);
+ currentMarker=L.marker([start.lat,start.lng],{icon:personIcon(),zIndexOffset:1000}).addTo(map).bindPopup(start.name||"目前位置");
+ if(quickMode){fitCurrentRange();}
+ else{
+  if(rangeCircle){map.removeLayer(rangeCircle);rangeCircle=null;}
+  fitPool(items);
+ }
+ $("stops").innerHTML=items.map((h,i)=>listItemHtml(h,i,quickMode&&i<5?i+1:0)).join("");listMode=quickMode?"nearby":"all";updateNearbyStats(statsPool||items,items.length,quickMode);
  navIndex=0;route=items;routeOrigin=start;
  $("nextNav").disabled=!route.length;
  $("nextNav").textContent=route.length?"導航至下一支":"沒有可查察的消防栓";
@@ -381,29 +416,27 @@ $("plan").onclick=async()=>{
  if(!candidates.length){msg($("unit").value+"：此單位尚無資料，待座標匯入");return}
  const mode="目前 GPS";
  if(zone==="ALL"){
-  const ordered=candidates.map(h=>({...h,_approxKm:dist(start,h)})).sort((a,b)=>a._approxKm-b._approxKm||byMapName(a,b));
-  renderRoute(start,ordered,null,true);
-  $("summary").textContent="全區快速搜尋｜共 "+ordered.length+" 支｜起點：目前 GPS｜前 5 支為最近消防栓";
-  msg("全區快速搜尋完成：依直線距離顯示最近消防栓（不消耗 API 額度）");
+  const ordered=candidates.map(h=>({...h,_approxKm:dist(start,h)})).sort((a,b)=>a._approxKm-b._approxKm||byHydrantNo(a,b));
+  renderRoute(start,ordered.slice(0,25),null,true,hydrants,candidates);
+  $("summary").textContent="全區快速搜尋｜共 "+ordered.length+" 支｜顯示附近最近 25 支｜前 5 支為最近消防栓";
+  msg("全區快速搜尋完成：地圖放大至目前位置周邊 300 公尺，清單依直線距離顯示最近 25 支");
   return;
  }
- // 指定梯次依原始地圖編號排序，保留分隊既有且熟悉的查察動線。
- candidates.sort(byMapName);
- $("plan").disabled=true;msg("正在依四碼圖號排列，並估算道路距離與行車時間…");
+ // 指定梯次依編號(hydrantNo)數值順序查察；先在本機顯示該梯次地圖與清單，不等道路 API。
+ candidates.sort(byHydrantNo);
+ renderRoute(start,candidates,null,false,candidates,candidates);
+ $("summary").textContent=zone+"｜共 "+candidates.length+" 支｜起點："+mode+"｜依編號順序";
+ msg("已顯示"+zone+"：地圖只顯示該梯次，清單依編號順序排列；道路距離估算中…");
+ $("plan").disabled=true;
  try{
   const payload={start:{lat:start.lat,lng:start.lng},returnToStart:false,hydrants:candidates.map((h,i)=>({id:i+1,lng:h.lng,lat:h.lat}))};
   const response=await fetch(API_BASE+"/route-optimize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const result=await response.json();if(!response.ok)throw Error((result.error||"道路最佳化失敗")+(result.detail?"："+result.detail:""));
-  if(result.unassigned?.length)throw Error("有 "+result.unassigned.length+" 支消防栓無法連接道路，為避免漏站，本次不產生不完整路線。");
-  const byId=new Map(candidates.map((h,i)=>[i+1,h]));
-  const ordered=result.order.map(id=>byId.get(id)).filter(Boolean);
-  if(ordered.length!==candidates.length)throw Error("道路服務回傳站點數量不完整，請稍後重試");
-  renderRoute(start,ordered,result,false);
   const km=result.distanceMeters!=null?(result.distanceMeters/1000).toFixed(1):"—";
   const mins=result.durationSeconds!=null?Math.round(result.durationSeconds/60):"—";
-  $("summary").textContent=zone+"｜共 "+ordered.length+" 支｜起點："+mode+"｜道路估算 "+km+" 公里／約 "+mins+" 分鐘";
-  msg("已依四碼圖號完成查察順序；距離與時間依道路網路估算，非即時路況");
- }catch(e){msg(e.message||"路線規劃失敗");}
+  $("summary").textContent=zone+"｜共 "+candidates.length+" 支｜起點："+mode+"｜依編號順序｜道路估算 "+km+" 公里／約 "+mins+" 分鐘";
+  msg("已依編號完成查察順序；距離與時間依道路網路估算，非即時路況");
+ }catch(e){msg("已依編號完成查察順序，地圖只顯示"+zone+"（道路距離估算暫時無法取得，不影響查察順序）");}
  finally{$("plan").disabled=false;}
 };
 $("nextNav").onclick=()=>{
@@ -419,7 +452,7 @@ $("stops").addEventListener("click",e=>{
  if(e.target.closest("a"))return;
  const li=e.target.closest("li[data-key]");if(!li||!map)return;
  let m=markers.find(x=>x._hydrantKey===li.dataset.key);
- if(!m){renderAllMarkers();m=markers.find(x=>x._hydrantKey===li.dataset.key);}
+ if(!m){renderZoneMarkers();m=markers.find(x=>x._hydrantKey===li.dataset.key);}
  if(!m)return;
  $("map").scrollIntoView({behavior:"smooth",block:"center"});
  map.flyTo(m.getLatLng(),Math.max(map.getZoom(),16),{duration:.6});
