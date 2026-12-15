@@ -83,7 +83,7 @@ footer .sep{margin:0 6px;color:#b7c4bc}
 <meta name="theme-color" content="#071c42">
 </head>
 <body>
-<header><h1>臺南消防第一大隊水源智慧查詢系統</h1><small>一大轄區，水源查察規劃暨火場週邊水源查詢</small></header>
+<header><h1>臺南消防第一大隊水源智慧查詢系統</h1><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><small>一大轄區，水源查察規劃暨火場週邊水源查詢</small><small style="white-space:nowrap">系統設計 鹽水雅霖</small></div></header>
 <main>
 <section id="app">
 <div class="panel">
@@ -96,6 +96,7 @@ footer .sep{margin:0 6px;color:#b7c4bc}
 <details class="usage" id="usageDetails"><summary><span>使用方式</span><span class="usage-state" id="usageState">展開</span></summary>
 <p><b>火場使用：</b>按「取得目前位置（GPS）」或點地圖設定位置 → 地圖放大顯示 300m 圈 → 下方清單依附近距離排（全區標註最近 5 支）→ 點「導航前往」或「360環景」確認位置。</p>
 <p><b>查察使用：</b>選單位 → 選查察範圍（全區或梯次）→ 按「規劃查察路線」→ 選梯次時地圖只顯示該梯次，清單依圖號 0101、0102…順序逐支查察 → 點卡片連動地圖，每支按「導航前往」。</p>
+<p>本系統資料參考消防資訊系統，若有誤植以消防資訊系統為準，有任何問題及建議可至下方點選「建議及問題回報」告知，謝謝！</p>
 </details>
 <p id="status" class="msg">正在載入消防栓資料…</p><div id="summary"></div>
 </div>
@@ -109,7 +110,7 @@ footer .sep{margin:0 6px;color:#b7c4bc}
 </div>
 </section>
 </main>
-<footer>系統設計 鹽水雅霖<span class="sep">｜</span>累計查詢次數 <span id="visitCount">--</span><span class="sep">｜</span>版本 v1.5<span class="sep">｜</span>資料更新：2026-12-15<span class="sep">｜</span>資料參考：臺南市消防局消防資訊系統
+<footer>累計查詢次數 <span id="visitCount">--</span><span class="sep">｜</span>版本 v1.6<span class="sep">｜</span>資料更新：2026-12-15<span class="sep">｜</span>資料參考：臺南市消防局消防資訊系統
 <div><button type="button" id="feedbackToggle" aria-expanded="false" aria-controls="feedbackForm">建議及問題回報</button></div>
 <form class="feedback-form" id="feedbackForm" hidden novalidate>
 <label for="feedbackWho">單位／姓名</label>
