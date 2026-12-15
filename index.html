@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17483d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="消防栓導航">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="消防栓智慧導航">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>*{box-sizing:border-box}html{min-height:100%;background:#f2f5f3}body{min-height:100vh;min-height:100dvh;padding-bottom:env(safe-area-inset-bottom)}header{padding-top:calc(18px + env(safe-area-inset-top))}body{margin:0;background:#f2f5f3;color:#17251f;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif}header{background:#17483d;color:white;padding:18px 16px}h1{font-size:21px;margin:0 0 4px}header small{opacity:.85}.panel{background:white;margin:12px;padding:16px;border-radius:14px;box-shadow:0 2px 10px #163b3012}h2,h3{margin-top:4px}label{display:block;font-weight:700;margin:12px 0 4px}input,select,button{width:100%;font:inherit;padding:13px;border-radius:10px;border:1px solid #ccd8d2;margin:6px 0;background:#fff;color:#17251f}button{background:#176b51;color:white;border:0;font-weight:700}button:disabled{opacity:.45}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.msg{color:#48645a;font-size:14px}.hint{font-size:12px;color:#687970;line-height:1.6}#map{height:48vh;min-height:320px;margin:12px;border-radius:14px;overflow:hidden}ol{padding-left:24px}li{padding:9px 0;border-bottom:1px solid #edf1ee;line-height:1.5}li small{color:#687970}#summary{font-size:14px;color:#456357;margin-top:8px;font-weight:700}.nav-link{display:inline-block;margin-top:5px;color:#176b51;font-weight:700;text-decoration:none}.secondary{background:#e8efeb;color:#17483d;border:1px solid #cbd8d1}.danger{background:#b42318;color:white}.admin-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.admin-head button{width:auto}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.form-grid label{font-size:14px}.form-grid input{margin-top:4px}.form-grid .wide{grid-column:1/-1}.hydrant-row{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #e5ece8}.hydrant-row p{margin:5px 0;font-size:14px}.hydrant-row small{color:#687970}.row-actions{display:flex;flex-direction:column;min-width:72px}.row-actions button{margin:3px 0;padding:9px 6px}@media(max-width:420px){.form-grid{grid-template-columns:1fr}.form-grid .wide{grid-column:auto}.admin-head{align-items:flex-start;flex-direction:column}}
+
+/* 全區：特別標註附近最近五支 */
+#stops li.nearest-five{background:#e6f7ec;border:2px solid #12b76a;border-left:6px solid #067647;padding:10px 12px;border-radius:10px;margin:10px 0;box-shadow:0 2px 8px rgba(6,118,71,.18)}
+#stops li.nearest-hint{list-style:none;background:#fff8e6;border:1.5px dashed #dc8a03;color:#7a4a00;border-radius:10px;padding:10px 12px;margin:8px 0 8px -24px;font-weight:700;font-size:14px}
+.row-top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:800;line-height:1.5;letter-spacing:.02em}
+.badge-nearest{background:#067647;color:#fff;font-size:14px;box-shadow:0 1px 4px rgba(6,118,71,.4)}
+.badge-ground{background:#b42318;color:#fff}
+.badge-underground{background:#175cd3;color:#fff}
+.badge-outlet{background:#eef2f0;color:#17483d;border:1.5px solid #9db8ad}
+.badge-outlet-double{background:#dc6803;color:#fff;border:1.5px solid #dc6803}
+.badge-unknown{background:#667085;color:#fff}
+/* 地圖消防栓圖示＋自訂編號（放大到 zoom 15 以上才顯示編號，避免 263 支擁擠） */
+.hydrant-marker{background:transparent;border:0}
+.hydrant-pin{display:flex;flex-direction:column;align-items:center;width:48px}
+.hydrant-pin svg{width:26px;height:26px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.hydrant-no{display:none;margin-top:1px;background:#fff;color:#991b1b;border:1.5px solid #dc2626;border-radius:999px;padding:0 5px;font-size:11px;font-weight:800;line-height:1.55;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+#map.show-hydrant-nos .hydrant-no{display:block}
+
+/* 試作版：清單與 popup 的導航／環景按鈕 */
+.row-links{display:inline-flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.row-links .nav-link{background:#176b51;color:#fff;padding:8px 14px;border-radius:8px;margin-top:0}
+.row-links .pano-link{background:#e8efeb;color:#17483d;border:1px solid #cbd8d1}
+.leaflet-popup-content{font-size:14px;line-height:1.6;min-width:200px}
+</style>
+<title>消防栓智慧查察導航</title>
+</head>
+<body>
+<header><h1>消防栓智慧導航</h1><small>鹽水轄區・消防栓查察路線規劃（試作版）</small></header>
+<main>
+<section id="adminLogin" class="panel" hidden><h2>管理員登入</h2><input id="adminPass" type="password" placeholder="獨立管理員密碼"><button id="adminLoginBtn">管理員登入</button><button id="adminCancelBtn" class="secondary">返回查察</button><p id="adminLoginMsg" class="msg"></p></section>
+<section id="adminPanel" class="panel" hidden><div class="admin-head"><h2>消防栓管理中心</h2><button id="adminCloseBtn" class="secondary">關閉</button></div><p id="adminStatus" class="msg"></p>
+<section class="panel" style="margin:10px 0;background:#f3f8f5">
+<h3>登入使用統計</h3>
+<div class="form-grid">
+<div><small>累計登入</small><h2 id="loginTotal">—</h2></div>
+<div><small>今日登入</small><h2 id="loginToday">—</h2></div>
+<div><small>本月登入</small><h2 id="loginMonth">—</h2></div>
+<div><small>消防人員登入</small><h2 id="loginUsers">—</h2></div>
+</div>
+<button type="button" id="refreshLoginStats" class="secondary">更新統計</button>
+<p class="hint">僅統計本功能上線後的成功登入；共用密碼模式無法辨識個別消防人員身分。</p>
+<div id="loginRecent"></div>
+</section><input id="adminSearch" placeholder="搜尋地圖編號、消防栓編號、地址、梯次"><div class="actions"><button id="newHydrantBtn">新增消防栓</button><button id="backupBtn" class="secondary">備份資料</button></div>
+<div id="hydrantEditor" hidden><h3 id="editorTitle">消防栓資料</h3><form id="hydrantForm"><input type="hidden" id="originalId"><div class="form-grid">
+<label>地圖編號<input id="fMapName" required></label><label>消防栓編號<input id="fHydrantNo" required></label><label>梯次／類型<input id="fType" required></label><label>行政區<input id="fDistrict" required value="鹽水區"></label><label>出水口<input id="fOutlet" required value="單口"></label><label>經度<input id="fLng" type="number" step="any" required></label><label>緯度<input id="fLat" type="number" step="any" required></label><label class="wide">地址<input id="fAddress" required></label></div><div class="actions"><button type="submit">儲存</button><button type="button" id="cancelEditBtn" class="secondary">取消</button></div></form></div><div id="adminList"></div></section><section id="app">
+<div class="panel">
+<div class="actions"><button id="locate">取得目前位置（GPS）</button><button id="plan">規劃查察路線</button></div>
+<button id="pickLocation" class="secondary">GPS 無法定位時：手動在地圖點選目前位置</button>
+<label for="unit">選擇單位</label>
+<select id="unit"><option value="鹽水分隊" selected>鹽水分隊</option><option value="新營分隊">新營分隊</option><option value="後壁分隊">後壁分隊</option><option value="白河分隊">白河分隊</option><option value="柳營分隊">柳營分隊</option><option value="東山分隊">東山分隊</option><option value="東原分隊">東原分隊</option><option value="關嶺分隊">關嶺分隊</option></select>
+<label for="zone">查察範圍</label>
+<select id="zone"><option value="ALL">全區（不分梯次）</option></select>
+<p class="hint">查察路線以目前位置為起點：按「取得目前位置（GPS）」並允許定位權限即可；若無法定位，改按「手動在地圖點選目前位置」，在地圖點一下所在位置。地圖放大後，消防栓圖示下方會顯示自訂編號。</p>
+<p id="status" class="msg">正在載入消防栓資料…</p><div id="summary"></div><button id="openAdminBtn" class="secondary">管理中心（管理員專用）</button>
+</div>
+<div id="map"></div>
+<div class="panel">
+<h3>查察順序</h3>
+<ol id="stops"></ol>
+<button id="nextNav" disabled>導航至下一支</button>
+<p class="hint">全區：清單依距離排序，附近最近 5 支會特別標註「最近第1～5支」。指定梯次：使用道路網路最佳化查察順序。實際通行狀況仍以現場及導航為準。</p>
+</div>
+</section>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>window.__LOCAL_DATA__={"count":263,"hydrants":[{"mapName":"0725","hydrantNo":"1382","type":"第七梯地上","district":"鹽水區","address":"水秀里朝琴路122號(白雪冰果室）","outlet":"單口","lng":120.270814,"lat":23.322164},{"mapName":"0726","hydrantNo":"1383","type":"第七梯地上","district":"鹽水區","address":"水秀里朝琴路130-12號","outlet":"單口","lng":120.271507,"lat":23.322798},{"mapName":"0713","hydrantNo":"1388","type":"第七梯地上","district":"鹽水區","address":"水秀里土庫74-14號對面(牛墟）","outlet":"單口","lng":120.272172,"lat":23.322914},{"mapName":"0712","hydrantNo":"1389","type":"第七梯地上","district":"鹽水區","address":"水秀里南榮科大後門(東側）","outlet":"單口","lng":120.274654,"lat":23.322675},{"mapName":"0711","hydrantNo":"1390","type":"第七梯地上","district":"鹽水區","address":"水秀里土庫43-1號(三太宮右側對面）","outlet":"單口","lng":120.277171,"lat":23.322972},{"mapName":"0710","hydrantNo":"1393","type":"第七梯地上","district":"鹽水區","address":"水秀里土庫47號對面","outlet":"單口","lng":120.277833,"lat":23.321837},{"mapName":"0709","hydrantNo":"1396","type":"第七梯地上","district":"鹽水區","address":"水秀里土庫71-19號旁","outlet":"單口","lng":120.278534,"lat":23.320846},{"mapName":"0708","hydrantNo":"1392","type":"第七梯地上","district":"鹽水區","address":"水秀里土庫14號對面南邊","outlet":"單口","lng":120.278994,"lat":23.32243},{"mapName":"0707","hydrantNo":"1391","type":"第七梯地上","district":"鹽水區","address":"水秀里土庫8號對面東邊","outlet":"單口","lng":120.279153,"lat":23.323821},{"mapName":"0706","hydrantNo":"14466","type":"第七梯地上","district":"鹽水區","address":"水秀里土庫6-1號前","outlet":"單口","lng":120.27816,"lat":23.323897},{"mapName":"0512","hydrantNo":"14453","type":"第五梯地上","district":"鹽水區","address":"水秀里新運五路往新營方向100M處分隔島上","outlet":"單口","lng":120.2868108,"lat":23.3277973},{"mapName":"0513","hydrantNo":"14454","type":"第五梯地上","district":"鹽水區","address":"水秀里新運五路往新營方向300M處分隔島上","outlet":"單口","lng":120.285783,"lat":23.325758},{"mapName":"0514","hydrantNo":"14455","type":"第五梯地上","district":"鹽水區","address":"水秀里新運五路往新營方向500M處分隔島上","outlet":"單口","lng":120.284596,"lat":23.323847},{"mapName":"0515","hydrantNo":"14456","type":"第五梯地上","district":"鹽水區","address":"水秀里新運五路往新營方向800M處分隔島上","outlet":"單口","lng":120.2837209,"lat":23.3219341},{"mapName":"0516","hydrantNo":"14457","type":"第五梯地上","district":"鹽水區","address":"水秀里新運五路往新營方向1000M處分隔島上","outlet":"單口","lng":120.28316,"lat":23.319834},{"mapName":"0517","hydrantNo":"14458","type":"第五梯地上","district":"鹽水區","address":"水秀里新運五路往新營方向1100M處對向分隔島上","outlet":"單口","lng":120.283149,"lat":23.31874},{"mapName":"0518","hydrantNo":"14459","type":"第五梯地上","district":"鹽水區","address":"水秀里新運五路往新營方向850M處對向分隔島上","outlet":"單口","lng":120.283675,"lat":23.321233},{"mapName":"0519","hydrantNo":"14460","type":"第五梯地上","district":"鹽水區","address":"水秀里新運五路往新營方向650M處對向分隔島上","outlet":"單口","lng":120.284169,"lat":23.322701},{"mapName":"0520","hydrantNo":"14461","type":"第五梯地上","district":"鹽水區","address":"水秀里新運五路往新營方向450M處對向分隔島上","outlet":"單口","lng":120.28522,"lat":23.324661},{"mapName":"0521","hydrantNo":"14462","type":"第五梯地上","district":"鹽水區","address":"水秀里新運五路往新營方向200M處對向分隔島上","outlet":"單口","lng":120.286486,"lat":23.326789},{"mapName":"0522","hydrantNo":"1395","type":"第五梯地上","district":"鹽水區","address":"水秀里新運五路與南74交叉口(往新營的對向分隔島上）","outlet":"單口","lng":120.287291,"lat":23.328632},{"mapName":"0523","hydrantNo":"1400","type":"第五梯地上","district":"鹽水區","address":"汫水里後鎮天翔輪胎行斜對面","outlet":"單口","lng":120.294338,"lat":23.330731},{"mapName":"0510","hydrantNo":"1402","type":"第五梯地上","district":"鹽水區","address":"汫水里勇健公司右斜對面50M處","outlet":"單口","lng":120.294295,"lat":23.339174},{"mapName":"0511","hydrantNo":"1401","type":"第五梯地上","district":"鹽水區","address":"汫水里華新麗華公司大門旁","outlet":"單口","lng":120.290637,"lat":23.334141},{"mapName":"0524","hydrantNo":"1394","type":"第五梯地上","district":"鹽水區","address":"水秀里土庫2-71號(麗園建設）大門邊","outlet":"單口","lng":120.283976,"lat":23.327902},{"mapName":"0716","hydrantNo":"1386","type":"第七梯地上","district":"鹽水區","address":"水秀里朝琴路178號(南榮科大公車亭旁）","outlet":"單口","lng":120.274745,"lat":23.324848},{"mapName":"0715","hydrantNo":"1384","type":"第七梯地上","district":"鹽水區","address":"水秀里朝琴路172號","outlet":"單口","lng":120.27291,"lat":23.323752},{"mapName":"0714","hydrantNo":"1385","type":"第七梯地上","district":"鹽水區","address":"水秀里朝琴路148號對面三角窗","outlet":"單口","lng":120.272343,"lat":23.323623},{"mapName":"0507","hydrantNo":"15943","type":"第五梯地上","district":"鹽水區","address":"汫水里汫水國小前","outlet":"單口","lng":120.273073,"lat":23.346207},{"mapName":"1104","hydrantNo":"1410","type":"第十一梯地下","district":"鹽水區","address":"汫水里汫水港79-1號附近(八掌溪堤岸邊)左側","outlet":"單口","lng":120.271134,"lat":23.348824},{"mapName":"0506","hydrantNo":"1408","type":"第五梯地上","district":"鹽水區","address":"汫水里汫水港116號前","outlet":"單口","lng":120.273166,"lat":23.347473},{"mapName":"1102","hydrantNo":"15944","type":"第十一梯地下","district":"鹽水區","address":"汫水里汫水港忠孝宮前","outlet":"單口","lng":120.273882,"lat":23.347163},{"mapName":"1103","hydrantNo":"15945","type":"第十一梯地下","district":"鹽水區","address":"汫水里汫水港122-7號","outlet":"單口","lng":120.274062,"lat":23.346165},{"mapName":"0723","hydrantNo":"14471","type":"第七梯地上","district":"鹽水區","address":"水秀里北門路與清湶路口(鹽水國小網球場旁)","outlet":"單口","lng":120.268683,"lat":23.323427},{"mapName":"0724","hydrantNo":"1362","type":"第七梯地上","district":"鹽水區","address":"水秀里文武街55號對面(鹽水國小牆邊)","outlet":"單口","lng":120.269216,"lat":23.322615},{"mapName":"0601","hydrantNo":"1462","type":"第六梯地上","district":"鹽水區","address":"橋南里治水路268巷8號(鹽水消防隊) ","outlet":"單口","lng":120.263609,"lat":23.319425},{"mapName":"1201","hydrantNo":"15957","type":"第十二梯地下","district":"鹽水區","address":"橋南里月津路12巷29弄56號前","outlet":"單口","lng":120.263422,"lat":23.317578},{"mapName":"1202","hydrantNo":"1456","type":"第十二梯地下","district":"鹽水區","address":"橋南里月津路12巷29弄19號旁","outlet":"單口","lng":120.264133,"lat":23.317097},{"mapName":"0924","hydrantNo":"1475","type":"第九梯地上","district":"鹽水區","address":"橋南里月津路12巷17號前","outlet":"單口","lng":120.264951,"lat":23.316997},{"mapName":"1203","hydrantNo":"1455","type":"第十二梯地下","district":"鹽水區","address":"橋南里月津路12巷59號前","outlet":"單口","lng":120.264472,"lat":23.317741},{"mapName":"0901","hydrantNo":"1463","type":"第九梯地上","district":"鹽水區","address":"橋南里治水路20號","outlet":"單口","lng":120.264313,"lat":23.313675},{"mapName":"0902","hydrantNo":"1452","type":"第九梯地上","district":"鹽水區","address":"橋南里月津路115號前","outlet":"單口","lng":120.265433,"lat":23.313487},{"mapName":"0903","hydrantNo":"1453","type":"第九梯地上","district":"鹽水區","address":"橋南里月津路36號前(YAMAHA機車行前40M處）","outlet":"單口","lng":120.265474,"lat":23.313737},{"mapName":"1204","hydrantNo":"15964","type":"第十二梯地下","district":"鹽水區","address":"橋南里月津路38-1號","outlet":"單口","lng":120.26527,"lat":23.313874},{"mapName":"0904","hydrantNo":"1461","type":"第九梯地上","district":"鹽水區","address":"橋南里行昌路29巷2號","outlet":"單口","lng":120.266937,"lat":23.314732},{"mapName":"1205","hydrantNo":"1460","type":"第十二梯地下","district":"鹽水區","address":"橋南里南門路80巷27號前","outlet":"單口","lng":120.267812,"lat":23.313728},{"mapName":"1206","hydrantNo":"15969","type":"第十二梯地下","district":"鹽水區","address":"橋南里南門路80巷口","outlet":"單口","lng":120.268402,"lat":23.314302},{"mapName":"1207","hydrantNo":"15970","type":"第十二梯地下","district":"鹽水區","address":"橋南里行昌路45巷21弄2號","outlet":"單口","lng":120.268661,"lat":23.314439},{"mapName":"0919","hydrantNo":"1378","type":"第九梯地上","district":"鹽水區","address":"橋南里行昌路37號對面(行昌路與橋南街口附近）","outlet":"單口","lng":120.268353,"lat":23.315507},{"mapName":"0921","hydrantNo":"1458","type":"第九梯地上","district":"鹽水區","address":"橋南里橋南街北帝殿前(轉彎處）","outlet":"單口","lng":120.267751,"lat":23.316739},{"mapName":"0920","hydrantNo":"1377","type":"第九梯地上","district":"鹽水區","address":"橋南里行昌路與南門路口(停車場旁）","outlet":"單口","lng":120.267483,"lat":23.315277},{"mapName":"0905","hydrantNo":"1464","type":"第九梯地上","district":"鹽水區","address":"橋南里南門路129號前(中華電信對面）","outlet":"單口","lng":120.269538,"lat":23.312999},{"mapName":"0906","hydrantNo":"1465","type":"第九梯地上","district":"鹽水區","address":"橋南里南門路151號對面","outlet":"單口","lng":120.269772,"lat":23.31252},{"mapName":"0907","hydrantNo":"1466","type":"第九梯地上","district":"鹽水區","address":"橋南里忠孝路165號(新巴樂餐飲店前）","outlet":"單口","lng":120.271581,"lat":23.311208},{"mapName":"0908","hydrantNo":"1459","type":"第九梯地上","district":"鹽水區","address":"橋南里忠孝路93號(統一超商)前","outlet":"單口","lng":120.273648,"lat":23.310839},{"mapName":"0909","hydrantNo":"1468","type":"第九梯地上","district":"鹽水區","address":"橋南里信義路永順吊車前","outlet":"單口","lng":120.272863,"lat":23.312524},{"mapName":"0427","hydrantNo":"1467","type":"第四梯地上","district":"鹽水區","address":"橋南里南太路85號對面(太子宮橋旁）","outlet":"單口","lng":120.271644,"lat":23.309288},{"mapName":"1208","hydrantNo":"15961","type":"第十二梯地下","district":"鹽水區","address":"橋南里新太路2號","outlet":"單口","lng":120.271748,"lat":23.309007},{"mapName":"0426","hydrantNo":"15962","type":"第四梯地上","district":"鹽水區","address":"橋南里四維路206巷28號","outlet":"單口","lng":120.272669,"lat":23.309545},{"mapName":"0423","hydrantNo":"1469","type":"第四梯地上","district":"鹽水區","address":"橋南里四維路27號(污水廠旁）","outlet":"單口","lng":120.273483,"lat":23.308522},{"mapName":"0424","hydrantNo":"1478","type":"第四梯地上","district":"鹽水區","address":"橋南里四維路37號(山竚公司旁）","outlet":"單口","lng":120.274554,"lat":23.308177},{"mapName":"0425","hydrantNo":"1479","type":"第四梯地上","district":"鹽水區","address":"橋南里四維路76號對面","outlet":"單口","lng":120.275617,"lat":23.307823},{"mapName":"0404","hydrantNo":"1483","type":"第四梯地上","district":"鹽水區","address":"橋南里新中路與四維路口","outlet":"單口","lng":120.276746,"lat":23.307535},{"mapName":"0405","hydrantNo":"1484","type":"第四梯地上","district":"鹽水區","address":"橋南里工業區新中路15號(鑫鈦有限公司對面）","outlet":"單口","lng":120.276668,"lat":23.306535},{"mapName":"0406","hydrantNo":"1485","type":"第四梯地上","district":"鹽水區","address":"橋南里新中路(長榮鋼鐵圍牆外)","outlet":"單口","lng":120.276545,"lat":23.304892},{"mapName":"0407","hydrantNo":"1487","type":"第四梯地上","district":"鹽水區","address":"橋南里新中路與八德路交叉口","outlet":"單口","lng":120.276461,"lat":23.303978},{"mapName":"0408","hydrantNo":"1495","type":"第四梯地上","district":"鹽水區","address":"橋南里八德路47號(鼎營公司大門右邊50M處）","outlet":"單口","lng":120.275452,"lat":23.303956},{"mapName":"0409","hydrantNo":"1494","type":"第四梯地上","district":"鹽水區","address":"橋南里八德路47號(鼎營公司大門左邊50M處）","outlet":"單口","lng":120.274108,"lat":23.304034},{"mapName":"0410","hydrantNo":"1493","type":"第四梯地上","district":"鹽水區","address":"橋南里八德路47號(距離新太路十公尺處）","outlet":"單口","lng":120.273186,"lat":23.304085},{"mapName":"0411","hydrantNo":"1474","type":"第四梯地上","district":"鹽水區","address":"橋南里新太路(志澄企業公司旁）","outlet":"單口","lng":120.273194,"lat":23.303305},{"mapName":"0412","hydrantNo":"1473","type":"第四梯地上","district":"鹽水區","address":"橋南里新太路(才升企業對面）","outlet":"單口","lng":120.272772,"lat":23.305105},{"mapName":"0413","hydrantNo":"1472","type":"第四梯地上","district":"鹽水區","address":"橋南里新太路(紅林檳榔攤對面）","outlet":"單口","lng":120.272595,"lat":23.305854},{"mapName":"0422","hydrantNo":"1471","type":"第四梯地上","district":"鹽水區","address":"橋南里新太路(台灣銅業公司旁）","outlet":"單口","lng":120.272392,"lat":23.306719},{"mapName":"0421","hydrantNo":"1470","type":"第四梯地上","district":"鹽水區","address":"橋南里新太路21號(汙水廠前）","outlet":"單口","lng":120.272169,"lat":23.307674},{"mapName":"0420","hydrantNo":"1488","type":"第四梯地上","district":"鹽水區","address":"橋南里自強街4號(前高泰富隆公司)西邊20M處","outlet":"單口","lng":120.273588,"lat":23.307486},{"mapName":"0419","hydrantNo":"1477","type":"第四梯地上","district":"鹽水區","address":"橋南里自立街與自強街口西北角處","outlet":"單口","lng":120.274582,"lat":23.30745},{"mapName":"0418","hydrantNo":"1476","type":"第四梯地上","district":"鹽水區","address":"橋南里自立街61號(杜漢公司對面)","outlet":"單口","lng":120.274681,"lat":23.306962},{"mapName":"0414","hydrantNo":"1489","type":"第四梯地上","district":"鹽水區","address":"橋南里五福路154號(前寶盛化學公司）","outlet":"單口","lng":120.272829,"lat":23.306055},{"mapName":"0415","hydrantNo":"1490","type":"第四梯地上","district":"鹽水區","address":"橋南里五福路148號","outlet":"單口","lng":120.273684,"lat":23.306015},{"mapName":"0416","hydrantNo":"1491","type":"第四梯地上","district":"鹽水區","address":"橋南里五福路142號(宏上典公司）","outlet":"單口","lng":120.274822,"lat":23.305961},{"mapName":"0417","hydrantNo":"1492","type":"第四梯地上","district":"鹽水區","address":"橋南里五福路136號(全晉公司）","outlet":"單口","lng":120.275863,"lat":23.305932},{"mapName":"0403","hydrantNo":"1482","type":"第四梯地上","district":"鹽水區","address":"橋南里新中路102巷口旁約10M","outlet":"單口","lng":120.276796,"lat":23.308452},{"mapName":"0402","hydrantNo":"1481","type":"第四梯地上","district":"鹽水區","address":"橋南里新中路3號(雅芝齌公司對面）","outlet":"單口","lng":120.276709,"lat":23.309357},{"mapName":"0401","hydrantNo":"1480","type":"第四梯地上","district":"鹽水區","address":"橋南里新中路忠孝路口(三陽實業公司對面）","outlet":"單口","lng":120.276542,"lat":23.310177},{"mapName":"0614","hydrantNo":"1441","type":"第六梯地上","district":"鹽水區","address":"岸內里新岸內1-5號(喜來登汽車旅館前）","outlet":"單口","lng":120.261199,"lat":23.324552},{"mapName":"0613","hydrantNo":"1434","type":"第六梯地上","district":"鹽水區","address":"岸內里松仔腳364號前(洪土木厝前）","outlet":"單口","lng":120.262984,"lat":23.325579},{"mapName":"0612","hydrantNo":"1431","type":"第六梯地上","district":"鹽水區","address":"岸內里和平路632巷6弄30號前","outlet":"單口","lng":120.262951,"lat":23.326392},{"mapName":"0611","hydrantNo":"1432","type":"第六梯地上","district":"鹽水區","address":"岸內里和平路632巷3弄1號","outlet":"單口","lng":120.263861,"lat":23.326388},{"mapName":"1109","hydrantNo":"15953","type":"第十一梯地下","district":"鹽水區","address":"岸內里和平路632巷3弄10號","outlet":"單口","lng":120.264128,"lat":23.326437},{"mapName":"0610","hydrantNo":"14596","type":"第六梯地上","district":"鹽水區","address":"岸內里和平路423號","outlet":"單口","lng":120.263909,"lat":23.325657},{"mapName":"0609","hydrantNo":"1433","type":"第六梯地上","district":"鹽水區","address":"岸內里松仔腳218號東(北門路鹽水國中操場對面巷子裡）","outlet":"單口","lng":120.264298,"lat":23.324659},{"mapName":"0608","hydrantNo":"1429","type":"第六梯地上","district":"鹽水區","address":"岸內里和平路與武廟路西約100M(變電箱旁）","outlet":"單口","lng":120.265293,"lat":23.325676},{"mapName":"0606","hydrantNo":"1435","type":"第六梯地上","district":"鹽水區","address":"岸內里舊岸內1-29號","outlet":"單口","lng":120.265565,"lat":23.327908},{"mapName":"0607","hydrantNo":"1440","type":"第六梯地上","district":"鹽水區","address":"岸內里舊岸內7-5號","outlet":"單口","lng":120.263862,"lat":23.330121},{"mapName":"1105","hydrantNo":"1436","type":"第十一梯地下","district":"鹽水區","address":"岸內里舊岸內58號前北側對面","outlet":"單口","lng":120.264693,"lat":23.332802},{"mapName":"1106","hydrantNo":"1437","type":"第十一梯地下","district":"鹽水區","address":"岸內里舊岸內51-3號西","outlet":"單口","lng":120.264516,"lat":23.334906},{"mapName":"1107","hydrantNo":"1438","type":"第十一梯地下","district":"鹽水區","address":"岸內里舊岸內38號前廟南(佰年宮）","outlet":"單口","lng":120.263943,"lat":23.334247},{"mapName":"1108","hydrantNo":"1439","type":"第十一梯地下","district":"鹽水區","address":"岸內里舊岸內29號牆門前","outlet":"單口","lng":120.263604,"lat":23.333394},{"mapName":"1215","hydrantNo":"1417","type":"第十二梯地下","district":"鹽水區","address":"岸內里北門路1巷3弄35號","outlet":"單口","lng":120.266597,"lat":23.324471},{"mapName":"1214","hydrantNo":"1418","type":"第十二梯地下","district":"鹽水區","address":"岸內里北門路1巷7弄32號","outlet":"單口","lng":120.267264,"lat":23.325188},{"mapName":"1213","hydrantNo":"1414","type":"第十二梯地下","district":"鹽水區","address":"岸內里北門路7巷3弄5號","outlet":"單口","lng":120.268836,"lat":23.325279},{"mapName":"0701","hydrantNo":"1399","type":"第七梯地上","district":"鹽水區","address":"岸內里清泉路與和平路口","outlet":"單口","lng":120.268421,"lat":23.325778},{"mapName":"0702","hydrantNo":"1430","type":"第七梯地上","district":"鹽水區","address":"岸內里和平路203號","outlet":"單口","lng":120.269974,"lat":23.325952},{"mapName":"1212","hydrantNo":"1415","type":"第十二梯地下","district":"鹽水區","address":"岸內里北門路7巷73號","outlet":"單口","lng":120.269987,"lat":23.325321},{"mapName":"1211","hydrantNo":"1416","type":"第十二梯地下","district":"鹽水區","address":"岸內里北門路9巷72號前","outlet":"單口","lng":120.270775,"lat":23.325442},{"mapName":"0703","hydrantNo":"1398","type":"第七梯地上","district":"鹽水區","address":"岸內里和平路161號對面","outlet":"單口","lng":120.271175,"lat":23.32609},{"mapName":"0502","hydrantNo":"1426","type":"第五梯地上","district":"鹽水區","address":"岸內里蔦松腳13-7號(龍達塑膠工廠前）","outlet":"單口","lng":120.271991,"lat":23.328682},{"mapName":"0505","hydrantNo":"1428","type":"第五梯地上","district":"鹽水區","address":"岸內里蔦松腳14-3號(泉發棉工廠東北角路旁）","outlet":"單口","lng":120.272021,"lat":23.333314},{"mapName":"0508","hydrantNo":"15948","type":"第五梯地上","district":"鹽水區","address":"岸內里蔦松腳1-5號往前50M處","outlet":"單口","lng":120.273992,"lat":23.334456},{"mapName":"0509","hydrantNo":"15947","type":"第五梯地上","district":"鹽水區","address":"岸內里蔦松腳4-5號旁(上上等孵化場）","outlet":"單口","lng":120.277686,"lat":23.336041},{"mapName":"0504","hydrantNo":"1427","type":"第五梯地上","district":"鹽水區","address":"岸內里蔦松腳14-3號(泉發棉工廠對面）","outlet":"單口","lng":120.271859,"lat":23.33249},{"mapName":"0503","hydrantNo":"1424","type":"第五梯地上","district":"鹽水區","address":"岸內里蔦松腳14-13號(南廈山莊）","outlet":"單口","lng":120.269915,"lat":23.330231},{"mapName":"0501","hydrantNo":"1425","type":"第五梯地上","district":"鹽水區","address":"岸內里蔦松腳13-15號(樺嶺公司對面）","outlet":"單口","lng":120.271906,"lat":23.327369},{"mapName":"0704","hydrantNo":"1397","type":"第七梯地上","district":"鹽水區","address":"岸內里和平路63號前","outlet":"單口","lng":120.274143,"lat":23.325912},{"mapName":"0705","hydrantNo":"1387","type":"第七梯地上","district":"鹽水區","address":"岸內里朝琴路與和平路交又口","outlet":"單口","lng":120.275179,"lat":23.325307},{"mapName":"0717","hydrantNo":"15951","type":"第七梯地上","district":"鹽水區","address":"岸內里朝琴路241號(御膜匠汽車美容內)","outlet":"單口","lng":120.274568,"lat":23.324956},{"mapName":"1209","hydrantNo":"15950","type":"第十二梯地下","district":"鹽水區","address":"岸內里朝琴路159號","outlet":"單口","lng":120.274107,"lat":23.324508},{"mapName":"0720","hydrantNo":"1419","type":"第七梯地上","district":"鹽水區","address":"岸內里蔦松路58號旁","outlet":"單口","lng":120.27231,"lat":23.324827},{"mapName":"0719","hydrantNo":"1421","type":"第七梯地上","district":"鹽水區","address":"岸內里蔦松路90巷口號旁","outlet":"單口","lng":120.272292,"lat":23.325438},{"mapName":"0718","hydrantNo":"1420","type":"第七梯地上","district":"鹽水區","address":"岸內里蔦松路110號後面(巷子裡面）","outlet":"單口","lng":120.272411,"lat":23.325811},{"mapName":"1210","hydrantNo":"1423","type":"第十二梯地下","district":"鹽水區","address":"岸內里蔦松路11巷22號","outlet":"單口","lng":120.271558,"lat":23.324236},{"mapName":"0721","hydrantNo":"1422","type":"第七梯地上","district":"鹽水區","address":"岸內里蔦松路1巷15號","outlet":"單口","lng":120.271897,"lat":23.323947},{"mapName":"0722","hydrantNo":"1412","type":"第七梯地上","district":"鹽水區","address":"岸內里清泉路與新北門路口","outlet":"單口","lng":120.268405,"lat":23.323669},{"mapName":"0816","hydrantNo":"14595","type":"第八梯地上","district":"鹽水區","address":"津城里武廟路12號對面(康寶婦嬰生活館旁）","outlet":"單口","lng":120.265678,"lat":23.321164},{"mapName":"0815","hydrantNo":"1342","type":"第八梯地上","district":"鹽水區","address":"津城里武廟路31號(錫和診所對面）","outlet":"單口","lng":120.265937,"lat":23.321881},{"mapName":"0602","hydrantNo":"1343","type":"第六梯地上","district":"鹽水區","address":"津城里武廟路61-1號南","outlet":"單口","lng":120.265649,"lat":23.322572},{"mapName":"0603","hydrantNo":"1344","type":"第六梯地上","district":"鹽水區","address":"津城里武廟路73號(後方大排旁）","outlet":"單口","lng":120.265198,"lat":23.323079},{"mapName":"0604","hydrantNo":"1350","type":"第六梯地上","district":"鹽水區","address":"津城里北門路102號(戶政事務所前）","outlet":"單口","lng":120.26605,"lat":23.323328},{"mapName":"0605","hydrantNo":"1379","type":"第六梯地上","district":"鹽水區","address":"津城里武廟路98-4號","outlet":"單口","lng":120.266156,"lat":23.323567},{"mapName":"0823","hydrantNo":"1380","type":"第八梯地上","district":"鹽水區","address":"津城里朝琴路6號(建隆農藥行）","outlet":"單口","lng":120.268331,"lat":23.320763},{"mapName":"0914","hydrantNo":"1381","type":"第九梯地上","district":"鹽水區","address":"津城里朝琴路82號(紅茶幫前）","outlet":"單口","lng":120.269925,"lat":23.321626},{"mapName":"0913","hydrantNo":"1359","type":"第九梯地上","district":"鹽水區","address":"津城里康樂路190號旁","outlet":"單口","lng":120.270543,"lat":23.321202},{"mapName":"0916","hydrantNo":"1366","type":"第九梯地上","district":"鹽水區","address":"津城里後厝51-10號前","outlet":"單口","lng":120.271232,"lat":23.319819},{"mapName":"0912","hydrantNo":"1365","type":"第九梯地上","district":"鹽水區","address":"津城里行昌路上(全聯對面）","outlet":"單口","lng":120.271964,"lat":23.319908},{"mapName":"0910","hydrantNo":"1363","type":"第九梯地上","district":"鹽水區","address":"信義路往菜寮丁字路口(信義路上）","outlet":"單口","lng":120.272352,"lat":23.316932},{"mapName":"0917","hydrantNo":"1361","type":"第九梯地上","district":"鹽水區","address":"津城里後厝56號","outlet":"單口","lng":120.270774,"lat":23.319164},{"mapName":"0915","hydrantNo":"1360","type":"第九梯地上","district":"鹽水區","address":"津城里後厝36號","outlet":"單口","lng":120.270182,"lat":23.320011},{"mapName":"0813","hydrantNo":"1411","type":"第八梯地上","district":"鹽水區","address":"津城里清泉路45號(忠義街丁字口）","outlet":"單口","lng":120.268601,"lat":23.321977},{"mapName":"0814","hydrantNo":"14472","type":"第八梯地上","district":"鹽水區","address":"津城里民生街23號(鹽水市場攤販旁）","outlet":"單口","lng":120.267523,"lat":23.321847},{"mapName":"0624","hydrantNo":"1352","type":"第六梯地上","district":"鹽水區","address":"月港里治水路上(鹽水國中後方）","outlet":"單口","lng":120.262976,"lat":23.321837},{"mapName":"0817","hydrantNo":"1349","type":"第八梯地上","district":"鹽水區","address":"月港里三福路月津橋","outlet":"單口","lng":120.264984,"lat":23.321027},{"mapName":"0818","hydrantNo":"1348","type":"第八梯地上","district":"鹽水區","address":"月港里三福路55號(第一銀行旁）","outlet":"單口","lng":120.26596,"lat":23.320931},{"mapName":"0819","hydrantNo":"1346","type":"第八梯地上","district":"鹽水區","address":"月港里三福路17號","outlet":"雙口","lng":120.266882,"lat":23.320859},{"mapName":"0824","hydrantNo":"1347","type":"第八梯地上","district":"鹽水區","address":"月港里三福路32號","outlet":"單口","lng":120.267082,"lat":23.320959},{"mapName":"0820","hydrantNo":"1369","type":"第八梯地上","district":"鹽水區","address":"月港里中正路8號","outlet":"單口","lng":120.267472,"lat":23.320814},{"mapName":"0821","hydrantNo":"1370","type":"第八梯地上","district":"鹽水區","address":"月港里中正路20號(仁順藥局前）","outlet":"雙口","lng":120.267731,"lat":23.320718},{"mapName":"0822","hydrantNo":"1371","type":"第八梯地上","district":"鹽水區","address":"月港里中正路7號(老人嫁粧前）","outlet":"雙口","lng":120.267953,"lat":23.320507},{"mapName":"0809","hydrantNo":"1372","type":"第八梯地上","district":"鹽水區","address":"月港里中正路43號","outlet":"單口","lng":120.267736,"lat":23.319678},{"mapName":"0805","hydrantNo":"1373","type":"第八梯地上","district":"鹽水區","address":"月港里中正路90號(台灣彩劵前）","outlet":"單口","lng":120.267561,"lat":23.319234},{"mapName":"0807","hydrantNo":"1374","type":"第八梯地上","district":"鹽水區","address":"月港里中正路89號(帕比寵物旁）","outlet":"單口","lng":120.267631,"lat":23.318698},{"mapName":"0806","hydrantNo":"1375","type":"第八梯地上","district":"鹽水區","address":"月港里中正路134號(媽祖廟旁）","outlet":"單口","lng":120.267393,"lat":23.318181},{"mapName":"0802","hydrantNo":"1367","type":"第八梯地上","district":"鹽水區","address":"月港里西門路16號","outlet":"單口","lng":120.266376,"lat":23.318685},{"mapName":"0801","hydrantNo":"1368","type":"第八梯地上","district":"鹽水區","address":"月港里西門路田媽媽美食坊旁","outlet":"單口","lng":120.265914,"lat":23.319662},{"mapName":"0825","hydrantNo":"1341","type":"第八梯地上","district":"鹽水區","address":"月港里武廟路21號","outlet":"單口","lng":120.265597,"lat":23.320579},{"mapName":"0803","hydrantNo":"1353","type":"第八梯地上","district":"鹽水區","address":"月港里中山路47號(鹽水區公所前）","outlet":"單口","lng":120.266022,"lat":23.320122},{"mapName":"0804","hydrantNo":"1354","type":"第八梯地上","district":"鹽水區","address":"月港里中山路5-1號(南美皮鞋前）","outlet":"單口","lng":120.267276,"lat":23.319881},{"mapName":"0810","hydrantNo":"1355","type":"第八梯地上","district":"鹽水區","address":"月港里中山路阿妙意麵店對面","outlet":"單口","lng":120.268216,"lat":23.319746},{"mapName":"0808","hydrantNo":"1356","type":"第八梯地上","district":"鹽水區","address":"月港里康樂路21號旁(永成戲院）","outlet":"單口","lng":120.268313,"lat":23.318762},{"mapName":"0811","hydrantNo":"1357","type":"第八梯地上","district":"鹽水區","address":"月港里康樂路99號(劉申友厝前）","outlet":"單口","lng":120.268622,"lat":23.320238},{"mapName":"0812","hydrantNo":"1358","type":"第八梯地上","district":"鹽水區","address":"月港里康樂路146號(與清泉路交叉口附近）","outlet":"單口","lng":120.269462,"lat":23.320828},{"mapName":"0911","hydrantNo":"1364","type":"第九梯地上","district":"鹽水區","address":"月港里信義路距離與行昌路交叉口南邊5M處","outlet":"單口","lng":120.271138,"lat":23.318444},{"mapName":"0918","hydrantNo":"1457","type":"第九梯地上","district":"鹽水區","address":"月港里中山路12-23號厝後(行昌路上）","outlet":"單口","lng":120.270543,"lat":23.318268},{"mapName":"0615","hydrantNo":"1444","type":"第六梯地上","district":"鹽水區","address":"義中里義稠80號","outlet":"單口","lng":120.257887,"lat":23.327758},{"mapName":"1111","hydrantNo":"1442","type":"第十一梯地下","district":"鹽水區","address":"義中里義稠107-1號前","outlet":"單口","lng":120.255151,"lat":23.326424},{"mapName":"0616","hydrantNo":"1443","type":"第六梯地上","district":"鹽水區","address":"義中里義稠110-5號對面(欣和中央大樓對面）","outlet":"單口","lng":120.255109,"lat":23.325675},{"mapName":"1110","hydrantNo":"15956","type":"第十一梯地下","district":"鹽水區","address":"義中里金和路311巷43-22號前","outlet":"單口","lng":120.255884,"lat":23.324226},{"mapName":"0617","hydrantNo":"1445","type":"第六梯地上","district":"鹽水區","address":"義中里二庄4號東","outlet":"單口","lng":120.251108,"lat":23.323795},{"mapName":"0618","hydrantNo":"1450","type":"第六梯地上","district":"鹽水區","address":"義中里樹仔腳42號","outlet":"單口","lng":120.245355,"lat":23.320537},{"mapName":"1113","hydrantNo":"15971","type":"第十一梯地下","district":"鹽水區","address":"義中里下中11-1號前","outlet":"單口","lng":120.243542,"lat":23.321177},{"mapName":"0619","hydrantNo":"1446","type":"第六梯地上","district":"鹽水區","address":"義中里樹仔腳13-2號前","outlet":"單口","lng":120.243861,"lat":23.320393},{"mapName":"1112","hydrantNo":"15972","type":"第十一梯地下","district":"鹽水區","address":"義中里下中29-1號旁丁字路口","outlet":"單口","lng":120.243454,"lat":23.321643},{"mapName":"0620","hydrantNo":"14597","type":"第六梯地上","district":"鹽水區","address":"義中里下中關懷據點(舊中莊國小)側邊","outlet":"單口","lng":120.241943,"lat":23.320311},{"mapName":"0621","hydrantNo":"1447","type":"第六梯地上","district":"鹽水區","address":"義中里下中1-6號丁字口北","outlet":"單口","lng":120.240573,"lat":23.319637},{"mapName":"1114","hydrantNo":"1448","type":"第十一梯地下","district":"鹽水區","address":"義中里下中65號前","outlet":"單口","lng":120.239782,"lat":23.319269},{"mapName":"0622","hydrantNo":"1451","type":"第六梯地上","district":"鹽水區","address":"義中里下中62號前","outlet":"單口","lng":120.239319,"lat":23.318407},{"mapName":"0623","hydrantNo":"1449","type":"第六梯地上","district":"鹽水區","address":"義中里下中46-25號丁字口","outlet":"單口","lng":120.241612,"lat":23.318582},{"mapName":"0201","hydrantNo":"1510","type":"第二梯地上","district":"鹽水區","address":"文昌里台19線往後寮交叉口南邊處(靠近仁愛路口）","outlet":"單口","lng":120.263267,"lat":23.310049},{"mapName":"0223","hydrantNo":"1503","type":"第二梯地上","district":"鹽水區","address":"文昌里後寮豬舍對面(往莊內路邊）","outlet":"單口","lng":120.254551,"lat":23.308467},{"mapName":"0222","hydrantNo":"1505","type":"第二梯地上","district":"鹽水區","address":"文昌里後寮17-1號","outlet":"單口","lng":120.251893,"lat":23.307608},{"mapName":"0221","hydrantNo":"1504","type":"第二梯地上","district":"鹽水區","address":"文昌里文昌國小牆角丁字口","outlet":"單口","lng":120.252114,"lat":23.309717},{"mapName":"0220","hydrantNo":"1518","type":"第二梯地上","district":"鹽水區","address":"文昌里後寮永慶宮附近水池旁","outlet":"單口","lng":120.24979,"lat":23.308586},{"mapName":"0325","hydrantNo":"1511","type":"第三梯地上","district":"鹽水區","address":"三明里舊營1-11號(龍鳳閣前）台19線上","outlet":"單口","lng":120.260578,"lat":23.305143},{"mapName":"0202","hydrantNo":"1512","type":"第二梯地上","district":"鹽水區","address":"三明里舊營1-12號前(前允頌小吃店）台19線上","outlet":"單口","lng":120.259033,"lat":23.304192},{"mapName":"1001","hydrantNo":"1513","type":"第十梯地下","district":"鹽水區","address":"三明里舊營3-1號前(阿如早餐店）台19線上","outlet":"單口","lng":120.257584,"lat":23.302953},{"mapName":"0301","hydrantNo":"1496","type":"第三梯地上","district":"鹽水區","address":"三明里舊營15號","outlet":"單口","lng":120.258952,"lat":23.301249},{"mapName":"0302","hydrantNo":"1498","type":"第三梯地上","district":"鹽水區","address":"三明里舊營22號丁字口","outlet":"單口","lng":120.260656,"lat":23.299999},{"mapName":"0303","hydrantNo":"1497","type":"第三梯地上","district":"鹽水區","address":"三明里舊營30號(社區活動中心前）","outlet":"單口","lng":120.258372,"lat":23.298618},{"mapName":"0304","hydrantNo":"1509","type":"第三梯地上","district":"鹽水區","address":"三明里舊營往桐寮天主教堂南約100M十字路口西北處","outlet":"單口","lng":120.256993,"lat":23.295562},{"mapName":"1002","hydrantNo":"14598","type":"第十梯地下","district":"鹽水區","address":"三明里桐寮1號","outlet":"單口","lng":120.256588,"lat":23.29069},{"mapName":"1003","hydrantNo":"1499","type":"第十梯地下","district":"鹽水區","address":"三明里桐寮21號前巷口","outlet":"單口","lng":120.256869,"lat":23.289651},{"mapName":"1004","hydrantNo":"1500","type":"第十梯地下","district":"鹽水區","address":"三明里桐寮27-1號巷口","outlet":"單口","lng":120.255946,"lat":23.288375},{"mapName":"0203","hydrantNo":"1514","type":"第二梯地上","district":"鹽水區","address":"文昌里後寮73號(鈺祥傢俱行)台19線上","outlet":"單口","lng":120.253209,"lat":23.300195},{"mapName":"0324","hydrantNo":"1515","type":"第三梯地上","district":"鹽水區","address":"三明里大莊4-3號(耕農股份有限公司)台19線上","outlet":"單口","lng":120.250465,"lat":23.298063},{"mapName":"0204","hydrantNo":"1516","type":"第二梯地上","district":"鹽水區","address":"三明里大莊1-18號前(台19線上）","outlet":"單口","lng":120.248009,"lat":23.296606},{"mapName":"0207","hydrantNo":"1517","type":"第二梯地上","district":"鹽水區","address":"三明里大莊4-7號(聯昌煤氣行對面)台19線上","outlet":"單口","lng":120.244059,"lat":23.293855},{"mapName":"0306","hydrantNo":"14470","type":"第三梯地上","district":"鹽水區","address":"三明里大莊5-1號斜對面","outlet":"單口","lng":120.244721,"lat":23.293444},{"mapName":"0307","hydrantNo":"1523","type":"第三梯地上","district":"鹽水區","address":"三明里大莊天月宮前","outlet":"單口","lng":120.245657,"lat":23.292462},{"mapName":"0308","hydrantNo":"1524","type":"第三梯地上","district":"鹽水區","address":"三明里大莊72號南丁字口","outlet":"單口","lng":120.246046,"lat":23.290918},{"mapName":"0305","hydrantNo":"15965","type":"第三梯地上","district":"鹽水區","address":"三明里大莊14-7號","outlet":"單口","lng":120.250682,"lat":23.293616},{"mapName":"0206","hydrantNo":"15958","type":"第二梯地上","district":"鹽水區","address":"三明里大莊1-25號左邊100M處","outlet":"單口","lng":120.242659,"lat":23.294165},{"mapName":"0205","hydrantNo":"15959","type":"第二梯地上","district":"鹽水區","address":"三明里大莊1-8號前","outlet":"單口","lng":120.245551,"lat":23.296107},{"mapName":"0219","hydrantNo":"15966","type":"第二梯地上","district":"鹽水區","address":"文昌里番子寮正德宮往前90M處","outlet":"單口","lng":120.229333,"lat":23.299096},{"mapName":"0218","hydrantNo":"1508","type":"第二梯地上","district":"鹽水區","address":"文昌里孫厝19號西北角丁字口","outlet":"單口","lng":120.222717,"lat":23.293586},{"mapName":"0217","hydrantNo":"1502","type":"第二梯地上","district":"鹽水區","address":"文昌里孫厝寮65號前","outlet":"單口","lng":120.221125,"lat":23.292111},{"mapName":"0216","hydrantNo":"1501","type":"第二梯地上","district":"鹽水區","address":"文昌里羊稠厝1號","outlet":"單口","lng":120.214007,"lat":23.285069},{"mapName":"1011","hydrantNo":"15967","type":"第十梯地下","district":"鹽水區","address":"文昌里羊稠厝4-1號前","outlet":"單口","lng":120.213857,"lat":23.283948},{"mapName":"0214","hydrantNo":"15968","type":"第二梯地上","district":"鹽水區","address":"文昌里孫厝寮4-9號前(上等電宰場）","outlet":"單口","lng":120.225676,"lat":23.290709},{"mapName":"0208","hydrantNo":"1519","type":"第二梯地上","district":"鹽水區","address":"歡雅里歡雅3號前(歡雅國小對面）台19線上","outlet":"單口","lng":120.243224,"lat":23.293271},{"mapName":"0209","hydrantNo":"1520","type":"第二梯地上","district":"鹽水區","address":"歡雅里派出所前(台19線上）","outlet":"單口","lng":120.242092,"lat":23.292474},{"mapName":"0210","hydrantNo":"1534","type":"第二梯地上","district":"鹽水區","address":"歡雅里106-4號對面(全成銀紙舖)台19線上","outlet":"單口","lng":120.239886,"lat":23.290526},{"mapName":"0211","hydrantNo":"1537","type":"第二梯地上","district":"鹽水區","address":"歡雅里尾寮58號(台19線上）","outlet":"單口","lng":120.238269,"lat":23.288291},{"mapName":"0318","hydrantNo":"1555","type":"第三梯地上","district":"鹽水區","address":"歡雅里中洲寮16號前25M處(台19線上）","outlet":"單口","lng":120.235107,"lat":23.283942},{"mapName":"1008","hydrantNo":"1568","type":"第十梯地下","district":"鹽水區","address":"歡雅里中洲寮距離電信機房約50M(台19線上）","outlet":"單口","lng":120.234483,"lat":23.282724},{"mapName":"0321","hydrantNo":"1569","type":"第三梯地上","district":"鹽水區","address":"歡雅里中洲寮25號(中華電信機房)台19線上","outlet":"單口","lng":120.236978,"lat":23.286172},{"mapName":"1009","hydrantNo":"1538","type":"第十梯地下","district":"鹽水區","address":"歡雅里尾寮107-1號(台19線上）","outlet":"單口","lng":120.239262,"lat":23.289314},{"mapName":"0322","hydrantNo":"1539","type":"第三梯地上","district":"鹽水區","address":"歡雅里歡雅54-11號(永裕五金行建材行)台19線上","outlet":"單口","lng":120.240985,"lat":23.291442},{"mapName":"0310","hydrantNo":"1528","type":"第三梯地上","district":"鹽水區","address":"歡雅里66號前","outlet":"單口","lng":120.242181,"lat":23.290644},{"mapName":"0309","hydrantNo":"1527","type":"第三梯地上","district":"鹽水區","address":"歡雅里82-8號(歡雅國小東方牆)","outlet":"單口","lng":120.242945,"lat":23.291164},{"mapName":"0311","hydrantNo":"1525","type":"第三梯地上","district":"鹽水區","address":"歡雅里82-83號中間(82號圍牆邊)","outlet":"單口","lng":120.243591,"lat":23.289857},{"mapName":"0313","hydrantNo":"1529","type":"第三梯地上","district":"鹽水區","address":"歡雅里永安宮旁","outlet":"單口","lng":120.241687,"lat":23.289194},{"mapName":"0315","hydrantNo":"1530","type":"第三梯地上","district":"鹽水區","address":"歡雅里98-1號(丁字口）","outlet":"單口","lng":120.240727,"lat":23.288746},{"mapName":"0317","hydrantNo":"1531","type":"第三梯地上","district":"鹽水區","address":"歡雅里99-34號","outlet":"單口","lng":120.241496,"lat":23.287982},{"mapName":"0316","hydrantNo":"1532","type":"第三梯地上","district":"鹽水區","address":"歡雅里99-66號","outlet":"單口","lng":120.241509,"lat":23.288316},{"mapName":"0314","hydrantNo":"1540","type":"第三梯地上","district":"鹽水區","address":"歡雅里倒茄冬4-2號","outlet":"單口","lng":120.243909,"lat":23.283836},{"mapName":"0312","hydrantNo":"1533","type":"第三梯地上","district":"鹽水區","address":"歡雅里63-20號","outlet":"單口","lng":120.241051,"lat":23.290556},{"mapName":"1010","hydrantNo":"1535","type":"第十梯地下","district":"鹽水區","address":"歡雅里尾寮74號前","outlet":"單口","lng":120.238102,"lat":23.288845},{"mapName":"0212","hydrantNo":"1536","type":"第二梯地上","district":"鹽水區","address":"歡雅里尾寮10-20號前","outlet":"單口","lng":120.237911,"lat":23.290176},{"mapName":"0213","hydrantNo":"14468","type":"第二梯地上","district":"鹽水區","address":"歡雅里尾寮12-17號前(南6往頑皮世界方向）","outlet":"單口","lng":120.235173,"lat":23.290658},{"mapName":"0215","hydrantNo":"14469","type":"第二梯地上","district":"鹽水區","address":"歡雅里南6往頑皮世界方向(速限50標示牌前）","outlet":"單口","lng":120.229465,"lat":23.289129},{"mapName":"0323","hydrantNo":"1521","type":"第三梯地上","district":"鹽水區","address":"歡雅里歡雅國小牆角(台19線上）","outlet":"單口","lng":120.243482,"lat":23.293208},{"mapName":"0124","hydrantNo":"1541","type":"第一梯地上","district":"鹽水區","address":"竹林里竹埔派出所牆角","outlet":"單口","lng":120.247762,"lat":23.272412},{"mapName":"0123","hydrantNo":"1542","type":"第一梯地上","district":"鹽水區","address":"竹林里竹埔21號(日裕商店對面）","outlet":"單口","lng":120.247278,"lat":23.269624},{"mapName":"0122","hydrantNo":"1544","type":"第一梯地上","district":"鹽水區","address":"竹林里竹埔111號前(張聖宮入口旁）","outlet":"單口","lng":120.246326,"lat":23.269663},{"mapName":"0121","hydrantNo":"14599","type":"第一梯地上","district":"鹽水區","address":"竹林里竹埔106-9號前","outlet":"單口","lng":120.244368,"lat":23.269095},{"mapName":"1005","hydrantNo":"1545","type":"第十梯地下","district":"鹽水區","address":"竹林里下林54-2號","outlet":"單口","lng":120.248964,"lat":23.261421},{"mapName":"0119","hydrantNo":"1546","type":"第一梯地上","district":"鹽水區","address":"竹林里下林17號(志成商店前)","outlet":"單口","lng":120.250451,"lat":23.261754},{"mapName":"0114","hydrantNo":"1547","type":"第一梯地上","district":"鹽水區","address":"坔頭港里坔頭港189-10號斜對面","outlet":"單口","lng":120.248806,"lat":23.255076},{"mapName":"0115","hydrantNo":"1548","type":"第一梯地上","district":"鹽水區","address":"坔頭港里坔頭港62號前","outlet":"單口","lng":120.246082,"lat":23.254449},{"mapName":"0116","hydrantNo":"1549","type":"第一梯地上","district":"鹽水區","address":"坔頭港里坔頭港74-1號前","outlet":"單口","lng":120.244668,"lat":23.253815},{"mapName":"0117","hydrantNo":"1550","type":"第一梯地上","district":"鹽水區","address":"坔頭港里坔頭港俊天宮邊","outlet":"單口","lng":120.246991,"lat":23.253777},{"mapName":"0118","hydrantNo":"1551","type":"第一梯地上","district":"鹽水區","address":"坔頭港里坔頭港農會辦事處牆邊","outlet":"單口","lng":120.249821,"lat":23.253852},{"mapName":"0112","hydrantNo":"1552","type":"第一梯地上","district":"鹽水區","address":"竹林里天保厝14號前","outlet":"單口","lng":120.232077,"lat":23.265527},{"mapName":"0111","hydrantNo":"1553","type":"第一梯地上","district":"鹽水區","address":"竹林里天保厝北西營廟前丁字口","outlet":"單口","lng":120.231465,"lat":23.266483},{"mapName":"0110","hydrantNo":"1554","type":"第一梯地上","district":"鹽水區","address":"竹林里天保厝入口處(37號前)","outlet":"單口","lng":120.231423,"lat":23.267014},{"mapName":"0320","hydrantNo":"1567","type":"第三梯地上","district":"鹽水區","address":"三和里田寮2號對面北50M處(台19線上）","outlet":"單口","lng":120.229835,"lat":23.277131},{"mapName":"0319","hydrantNo":"1556","type":"第三梯地上","district":"鹽水區","address":"三和里田寮2號前(台19線上)","outlet":"單口","lng":120.229099,"lat":23.276498},{"mapName":"1007","hydrantNo":"1557","type":"第十梯地下","district":"鹽水區","address":"三和里田怡州實業公司前(台19線上）","outlet":"單口","lng":120.225269,"lat":23.272573},{"mapName":"0105","hydrantNo":"1562","type":"第一梯地上","district":"鹽水區","address":"三和里大豐南天宮牌樓前(台19線上）","outlet":"單口","lng":120.222637,"lat":23.269511},{"mapName":"0106","hydrantNo":"1563","type":"第一梯地上","district":"鹽水區","address":"三和里大豐國小牆角處","outlet":"單口","lng":120.222918,"lat":23.26578},{"mapName":"0107","hydrantNo":"1564","type":"第一梯地上","district":"鹽水區","address":"三和里大豐南天宮前","outlet":"單口","lng":120.222537,"lat":23.264108},{"mapName":"0108","hydrantNo":"1565","type":"第一梯地上","district":"鹽水區","address":"三和里大豐101號斜對面","outlet":"單口","lng":120.221633,"lat":23.26382},{"mapName":"0109","hydrantNo":"1566","type":"第一梯地上","district":"鹽水區","address":"三和里大豐62-3號前約40M處","outlet":"單口","lng":120.223819,"lat":23.263567},{"mapName":"1006","hydrantNo":"1558","type":"第十梯地下","district":"鹽水區","address":"三和里麻油15號前(台19線上)","outlet":"單口","lng":120.218716,"lat":23.267168},{"mapName":"0101","hydrantNo":"1559","type":"第一梯地上","district":"鹽水區","address":"三和里麻油寮58號(台19線上)","outlet":"單口","lng":120.213161,"lat":23.265536},{"mapName":"0102","hydrantNo":"15946","type":"第一梯地上","district":"鹽水區","address":"三和里麻油寮33-1號旁","outlet":"單口","lng":120.210801,"lat":23.264801},{"mapName":"0103","hydrantNo":"1560","type":"第一梯地上","district":"鹽水區","address":"三和里麻油寮3-3號","outlet":"單口","lng":120.212322,"lat":23.264593},{"mapName":"0104","hydrantNo":"1561","type":"第一梯地上","district":"鹽水區","address":"三和里麻油寮5-3號(台灣漿造公司前)台19線上","outlet":"單口","lng":120.212607,"lat":23.265172},{"mapName":"0113","hydrantNo":"16048","type":"第一梯地上","district":"鹽水區","address":"竹林里蜈蜞坑36號旁（首都開發工程有限公司）南70上","outlet":"單口","lng":120.236261,"lat":23.266587},{"mapName":"1101","hydrantNo":"16052","type":"第十一梯地下","district":"鹽水區","address":"汫水里溪洲寮3-21號","outlet":"單口","lng":120.288742,"lat":23.337392},{"mapName":"0922","hydrantNo":"1454","type":"第九梯地上","district":"鹽水區","address":"橋南里中正路上（7-11右前）","outlet":"單口","lng":120.2668596,"lat":23.3167165},{"mapName":"0525","hydrantNo":"16838","type":"第五梯地上","district":"鹽水區","address":"水秀里土庫2-23號（台灣吳羽右側20公尺）","outlet":"單口","lng":120.281189,"lat":23.327057},{"mapName":"0120","hydrantNo":"1543","type":"第一梯地上","district":"鹽水區","address":"竹林里竹埔92號牆邊（竹埔國小旁)","outlet":"單口","lng":120.246435,"lat":23.267426},{"mapName":"0923","hydrantNo":"1376","type":"第九梯地上","district":"鹽水區","address":"月港里中正路153號","outlet":"單口","lng":120.267033,"lat":23.317315}]};</script><script>let hydrants=[],allHydrants=[],map,markers=[],route=[],current=null,navIndex=0,routeOrigin=null;
+// ---- 單位清單與資料歸屬（之後新增單位座標見 README）----
+const UNITS=["鹽水分隊","新營分隊","後壁分隊","白河分隊","柳營分隊","東山分隊","東原分隊","關嶺分隊"];
+// district（行政區）對應分隊；資料若有 unit 欄位以 unit 為準。
+// 東原、關嶺為分駐所轄區，座標匯入時請在每筆加 unit 欄位區分，勿只靠 district。
+const DISTRICT_UNIT={"鹽水區":"鹽水分隊","新營區":"新營分隊","後壁區":"後壁分隊","白河區":"白河分隊","柳營區":"柳營分隊","東山區":"東山分隊"};
+const unitOf=h=>h.unit||DISTRICT_UNIT[h.district]||"鹽水分隊";
+const $=id=>document.getElementById(id);
+// ---- 試作版新增：規格／方位／距離／導航・環景連結 ----
+const API_BASE="https://fire-hydrant-navigation-new.netlify.app/.netlify/functions/api";
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function specText(h){
+ const t=String(h.type||"");
+ const ground=t.includes("地上")?"地上式":t.includes("地下")?"地下式":"";
+ const outlet=String(h.outlet||"").trim();
+ if(ground||outlet)return [ground,outlet].filter(Boolean).join("・");
+ return t||"規格未標示";
+}
+function panoUrl(h){return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(h.lat+","+h.lng)}`}
+function bearingDeg(a,b){
+ const rad=x=>x*Math.PI/180,dl=rad(b.lng-a.lng);
+ const y=Math.sin(dl)*Math.cos(rad(b.lat));
+ const x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(dl);
+ return (Math.atan2(y,x)*180/Math.PI+360)%360;
+}
+function bearingText(a,b){
+ if(!a)return "--";
+ const d=bearingDeg(a,b),dirs=["北","東北","東","東南","南","西南","西","西北"];
+ return dirs[Math.round(d/45)%8]+"方 "+Math.round(d)+"°";
+}
+function distText(a,b){
+ if(!a)return "--";
+ const km=dist(a,b);
+ return km<1?Math.round(km*1000)+" 公尺":km.toFixed(2)+" 公里";
+}
+function actionLinks(h){
+ return `<span class="row-links"><a class="nav-link" target="_blank" rel="noopener" href="${googleUrl(null,h)}">導航前往 ↗</a><a class="nav-link pano-link" target="_blank" rel="noopener" href="${panoUrl(h)}">360環景 ↗</a></span>`;
+}
+function specBadges(h){
+ const t=String(h.type||""),outlet=String(h.outlet||"").trim();
+ const ground=t.includes("地上")?'<span class="badge badge-ground">地上式</span>':t.includes("地下")?'<span class="badge badge-underground">地下式</span>':"";
+ const out=outlet?`<span class="badge ${outlet.includes("雙")?"badge-outlet-double":"badge-outlet"}">${esc(outlet)}</span>`:"";
+ return (ground||out)?ground+out:`<span class="badge badge-unknown">${esc(specText(h))}</span>`;
+}
+function popupHtml(h,i){
+ return `<div class="row-top">${specBadges(h)}</div><b>${i!=null?(i+1)+". ":""}${esc(h.mapName)}｜編號 ${esc(h.hydrantNo)}</b><br>${esc(h.type)}<br>${esc(h.district||"")}${esc(h.address)}<br><small>方位 ${bearingText(current,h)}｜距離 ${distText(current,h)}</small><br>${actionLinks(h)}`;
+}
+function listItemHtml(h,i,nearestRank=0){
+ const nearest=nearestRank?`<span class="badge badge-nearest">★ 最近第${nearestRank}支</span>`:"";
+ return `<li${nearestRank?' class="nearest-five"':""}><div class="row-top">${nearest}${specBadges(h)}</div><b>${i+1}. ${esc(h.mapName)}（編號 ${esc(h.hydrantNo)}）</b><br><small>${esc(h.type)}｜${esc(h.address)}</small><br><small>方位 ${bearingText(current,h)}｜距離 ${distText(current,h)}</small><br>${actionLinks(h)}</li>`;
+}
+function hydrantIcon(h){
+ const no=esc(h.hydrantNo||h.mapName||"");
+ const svg='<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="4" r="2.6" fill="#991b1b" stroke="#fff" stroke-width="1.2"/><path d="M11 11a5 5 0 0 1 10 0z" fill="#dc2626" stroke="#fff" stroke-width="1.2"/><rect x="11" y="11" width="10" height="13" rx="1.5" fill="#dc2626" stroke="#fff" stroke-width="1.2"/><rect x="4" y="14" width="24" height="5" rx="2.5" fill="#b91c1c" stroke="#fff" stroke-width="1.2"/><circle cx="6.5" cy="16.5" r="1.8" fill="#fca5a5"/><circle cx="25.5" cy="16.5" r="1.8" fill="#fca5a5"/><circle cx="16" cy="16.5" r="2.4" fill="#fff" stroke="#991b1b" stroke-width="1.2"/><rect x="9" y="24" width="14" height="3" rx="1" fill="#991b1b" stroke="#fff" stroke-width="1.2"/><rect x="7" y="27.5" width="18" height="3" rx="1" fill="#7f1d1d" stroke="#fff" stroke-width="1.2"/></svg>';
+ return L.divIcon({className:"hydrant-marker",html:`<div class="hydrant-pin">${svg}<span class="hydrant-no">${no}</span></div>`,iconSize:[48,50],iconAnchor:[24,30],popupAnchor:[0,-30]});
+}
+function updateHydrantNos(){
+ if(!map)return;
+ $("map").classList.toggle("show-hydrant-nos",map.getZoom()>=15);
+}
+function renderAllMarkers(){
+ if(!map||typeof L==="undefined")return;
+ markers.forEach(m=>map.removeLayer(m));markers=[];
+ hydrants.forEach(h=>{markers.push(L.marker([h.lat,h.lng],{icon:hydrantIcon(h)}).addTo(map).bindPopup(popupHtml(h)))});
+}
+function renderAllList(){
+ const zone=$("zone").value||"ALL";
+ const pool=zone==="ALL"?hydrants:hydrants.filter(h=>h.type===zone);
+ const items=current?pool.slice().sort((a,b)=>dist(current,a)-dist(current,b)):pool;
+ if(!items.length){$("stops").innerHTML="<li>此範圍尚無資料，待座標匯入</li>";return}
+ const markNearest=zone==="ALL"&&!!current;
+ const hint=(zone==="ALL"&&!current)?'<li class="nearest-hint">先取得目前位置（GPS 或手動點選），全區清單會特別標註附近最近 5 支。</li>':"";
+ $("stops").innerHTML=hint+items.map((h,i)=>listItemHtml(h,i,markNearest&&i<5?i+1:0)).join("");
+}
+
+function msg(t){$("status").textContent=t}
+async function load(){
+ msg("正在載入消防栓資料…");
+  
+ const readJson=async(response,stage)=>{
+  const raw=await response.text();
+  let data;
+  try{data=JSON.parse(raw)}catch(e){
+   const preview=raw.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,160);
+   throw Error(stage+"回應不是 JSON（HTTP "+response.status+"）。"+(preview?"伺服器回應："+preview:"請檢查 Netlify Function 部署狀態"));
+  }
+  if(!response.ok)throw Error(data.error||stage+"失敗（HTTP "+response.status+"）");
+  return data;
+ };
+ try{
+   
+   
+   
+   
+  let x;try{x=await fetch(API_BASE+"/hydrants");if(!x.ok)throw Error("API HTTP "+x.status)}catch(e){x={ok:true,status:200,text:async()=>JSON.stringify(window.__LOCAL_DATA__),json:async()=>window.__LOCAL_DATA__}}
+  const data=await readJson(x,"消防栓資料載入");
+  allHydrants=data.hydrants;
+  init();applyUnit();
+ }catch(e){msg(e.message||"載入時發生未知錯誤");}
+};
+function ladderNo(t){
+ const m=String(t).match(/第(一|二|三|四|五|六|七|八|九|十|十一|十二)梯/);
+ const nums={"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9,"十":10,"十一":11,"十二":12};
+ return m?nums[m[1]]:99;
+}
+function init(){
+ if(typeof L==="undefined")return;
+ map=L.map("map").setView([23.32,120.27],13);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);
+ map.on("zoomend",updateHydrantNos);updateHydrantNos();
+}
+function applyUnit(){
+ const unit=$("unit").value;
+ hydrants=allHydrants.filter(h=>unitOf(h)===unit);
+ route=[];navIndex=0;routeOrigin=null;
+ $("nextNav").disabled=true;$("nextNav").textContent="導航至下一支";
+ $("summary").textContent="";
+ const zones=[...new Set(hydrants.map(x=>x.type))].sort((a,b)=>ladderNo(a)-ladderNo(b)||a.localeCompare(b,"zh-Hant"));
+ $("zone").innerHTML='<option value="ALL">全區（不分梯次）</option>'+zones.map(z=>`<option value="${esc(z)}">${esc(z)}</option>`).join("");
+ bindMapPick();renderAllMarkers();renderAllList();
+ if(hydrants.length){
+  if(map){map.fitBounds(hydrants.map(h=>[h.lat,h.lng]),{padding:[20,20]});updateHydrantNos();}
+  msg(unit+"：已載入 "+hydrants.length+" 支消防栓");
+ }else{
+  $("stops").innerHTML='<li>此單位尚無資料，待座標匯入</li>';
+  msg(unit+"：此單位尚無資料，待座標匯入");
+ }
+}
+$("unit").onchange=applyUnit;
+$("zone").onchange=renderAllList;
+// ---- GPS 定位：高精度失敗自動改一般精度重試；權限被擋時可手動點地圖 ----
+let currentMarker=null,pickingLocation=false,locating=false;
+function setCurrent(lat,lng,source,accuracy){
+ current={lat:lat,lng:lng,name:"目前位置"};
+ if(map&&typeof L!=="undefined"){
+  if(currentMarker)map.removeLayer(currentMarker);
+  currentMarker=L.circleMarker([lat,lng],{radius:9,color:"#176bff",weight:3,fillColor:"#176bff",fillOpacity:.85}).addTo(map).bindPopup("目前位置（"+source+"）");
+  map.setView([lat,lng],Math.max(map.getZoom(),16));updateHydrantNos();
+ }
+ renderAllMarkers();renderAllList();
+ msg("已取得目前位置（"+source+(accuracy?"，誤差約 "+Math.round(accuracy)+" 公尺":"")+"），清單已依距離排序，可選擇全區或指定梯次進行查察");
+}
+function gpsErrorText(e){
+ if(e&&e.code===1)return "無法取得定位：定位權限被拒絕。在 Safari 請到「設定 → 隱私權與安全性 → 定位服務」確認已開啟，並允許 Safari 網站使用定位，再重新整理頁面試一次。已自動切換手動模式，也可直接在下方地圖點一下你目前所在的位置，方位、距離與排序會照常計算。";
+ if(e&&e.code===2)return "無法取得定位：目前收不到 GPS 訊號。請移到戶外或窗邊再試，或按下方「手動在地圖點選目前位置」繼續使用。";
+ if(e&&e.code===3)return "無法取得定位：定位逾時。請移到戶外或窗邊再試一次，或按下方「手動在地圖點選目前位置」繼續使用。";
+ return "無法取得定位"+(e&&e.message?"："+e.message:"")+"。可按下方「手動在地圖點選目前位置」繼續使用。";
+}
+function finishLocate(){locating=false;$("locate").disabled=false;$("locate").textContent="取得目前位置（GPS）";}
+$("locate").onclick=()=>{
+ if(locating)return;
+ if(!window.isSecureContext){msg("無法取得定位：此頁面不是安全連線，瀏覽器不允許 GPS。可按下方「手動在地圖點選目前位置」繼續使用。");return}
+ if(!navigator.geolocation){msg("此裝置不支援 GPS 定位。可按下方「手動在地圖點選目前位置」繼續使用。");return}
+ locating=true;$("locate").disabled=true;$("locate").textContent="定位中…";
+ msg("正在取得目前位置…若跳出定位權限詢問，請按「允許」。");
+ let settled=false;
+ const succeed=p=>{if(settled)return;settled=true;finishLocate();setCurrent(p.coords.latitude,p.coords.longitude,"GPS",p.coords.accuracy);};
+ const fail=e=>{if(settled)return;settled=true;finishLocate();msg(gpsErrorText(e));if(e&&e.code===1&&map){pickingLocation=true;$("map").scrollIntoView({behavior:"smooth",block:"center"});}};
+ // 第一次：高精度、可用 1 分鐘內的快取位置，避免室內一直等不到新訊號
+ navigator.geolocation.getCurrentPosition(succeed,e=>{
+  if(e&&e.code===1){fail(e);return}
+  // 第二次：改一般精度＋較長等待＋5 分鐘內快取，成功率較高
+  msg("高精度定位未成功，改用一般精度重新定位中…");
+  navigator.geolocation.getCurrentPosition(succeed,fail,{enableHighAccuracy:false,timeout:20000,maximumAge:300000});
+ },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+};
+$("pickLocation").onclick=()=>{
+ if(!map||typeof L==="undefined"){msg("地圖尚未載入完成，無法手動點選位置，請稍後再試。");return}
+ pickingLocation=true;
+ msg("手動點選模式：請在下方地圖上點一下你目前所在的位置。");
+ $("map").scrollIntoView({behavior:"smooth",block:"center"});
+};
+function bindMapPick(){
+ if(!map||map.__pickBound)return;map.__pickBound=true;
+ map.on("click",e=>{
+  if(!pickingLocation)return;
+  pickingLocation=false;
+  setCurrent(e.latlng.lat,e.latlng.lng,"手動點選");
+ });
+}
+function dist(a,b){
+ const R=6371,rad=x=>x*Math.PI/180,d1=rad(b.lat-a.lat),d2=rad(b.lng-a.lng);
+ const q=Math.sin(d1/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(d2/2)**2;
+ return 2*R*Math.asin(Math.sqrt(q));
+}
+function nearestOrder(items,start){
+ const left=items.slice(),ordered=[];let pos=start;
+ while(left.length){
+  let best=0,bd=Infinity;
+  left.forEach((h,i)=>{const d=dist(pos,h);if(d<bd){bd=d;best=i}});
+  const next=left.splice(best,1)[0];next._approxKm=bd;ordered.push(next);pos=next;
+ }
+ return ordered;
+}
+function googleUrl(origin,destination){
+ const d=encodeURIComponent(`${destination.lat},${destination.lng}`);
+ // Omit origin so Google Maps uses the device's current location as the start.
+ return `https://www.google.com/maps/dir/?api=1&destination=${d}&travelmode=driving`;
+}
+function googleUrlFromPrevious(origin,destination){
+ const o=encodeURIComponent(`${origin.lat},${origin.lng}`);
+ const d=encodeURIComponent(`${destination.lat},${destination.lng}`);
+ return `https://www.google.com/maps/dir/?api=1&origin=${o}&destination=${d}&travelmode=driving`;
+}
+function renderRoute(start,items,routeMeta=null,quickMode=false){
+ markers.forEach(m=>map.removeLayer(m));markers=[];
+ const bounds=[[start.lat,start.lng]];
+ items.forEach((h,i)=>{
+  const m=L.marker([h.lat,h.lng],{icon:hydrantIcon(h)}).addTo(map).bindPopup(popupHtml(h,i));
+  markers.push(m);bounds.push([h.lat,h.lng]);
+ });
+ L.circleMarker([start.lat,start.lng],{radius:8,color:"#176bff",fillColor:"#176bff",fillOpacity:.8}).addTo(map).bindPopup(start.name||"查察起點");
+ map.fitBounds(bounds,{padding:[20,20]});updateHydrantNos();
+ $("stops").innerHTML=items.map((h,i)=>listItemHtml(h,i,quickMode&&i<5?i+1:0)).join("");
+ navIndex=0;route=items;routeOrigin=start;
+ $("nextNav").disabled=!route.length;
+ $("nextNav").textContent=route.length?"導航至下一支":"沒有可查察的消防栓";
+}
+$("plan").onclick=async()=>{
+ const start=current;
+ if(!start){msg("請先按「取得目前位置（GPS）」，或手動在地圖點選目前位置，再規劃查察路線");return}
+ const zone=$("zone").value;
+ const candidates=hydrants.filter(h=>zone==="ALL"||h.type===zone);
+ if(!candidates.length){msg($("unit").value+"：此單位尚無資料，待座標匯入");return}
+ const mode="目前 GPS";
+ if(zone==="ALL"){
+  const ordered=candidates.map(h=>({...h,_approxKm:dist(start,h)})).sort((a,b)=>a._approxKm-b._approxKm);
+  renderRoute(start,ordered,null,true);
+  $("summary").textContent="全區快速搜尋｜共 "+ordered.length+" 支｜起點：目前 GPS｜前 5 支為最近消防栓";
+  msg("全區快速搜尋完成：依直線距離顯示最近消防栓（不消耗 API 額度）");
+  return;
+ }
+ // 指定梯次依原始地圖編號排序，保留分隊既有且熟悉的查察動線。
+ candidates.sort((a,b)=>String(a.mapName).localeCompare(String(b.mapName),"en",{numeric:true}));
+ $("plan").disabled=true;msg("正在依消防栓編號排列，並估算道路距離與行車時間…");
+ try{
+  const payload={start:{lat:start.lat,lng:start.lng},returnToStart:false,hydrants:candidates.map((h,i)=>({id:i+1,lng:h.lng,lat:h.lat}))};
+  const response=await fetch(API_BASE+"/route-optimize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const result=await response.json();if(!response.ok)throw Error((result.error||"道路最佳化失敗")+(result.detail?"："+result.detail:""));
+  if(result.unassigned?.length)throw Error("有 "+result.unassigned.length+" 支消防栓無法連接道路，為避免漏站，本次不產生不完整路線。");
+  const byId=new Map(candidates.map((h,i)=>[i+1,h]));
+  const ordered=result.order.map(id=>byId.get(id)).filter(Boolean);
+  if(ordered.length!==candidates.length)throw Error("道路服務回傳站點數量不完整，請稍後重試");
+  renderRoute(start,ordered,result,false);
+  const km=result.distanceMeters!=null?(result.distanceMeters/1000).toFixed(1):"—";
+  const mins=result.durationSeconds!=null?Math.round(result.durationSeconds/60):"—";
+  $("summary").textContent=zone+"｜共 "+ordered.length+" 支｜起點："+mode+"｜道路估算 "+km+" 公里／約 "+mins+" 分鐘";
+  msg("已依消防栓編號完成查察順序；距離與時間依道路網路估算，非即時路況");
+ }catch(e){msg(e.message||"路線規劃失敗");}
+ finally{$("plan").disabled=false;}
+};
+$("nextNav").onclick=()=>{
+ if(!route.length||navIndex>=route.length)return;
+ const origin=navIndex===0?routeOrigin:route[navIndex-1];
+ const h=route[navIndex];
+ window.open(googleUrlFromPrevious(origin,h),"_blank","noopener");
+ navIndex++;
+ if(navIndex>=route.length){$("nextNav").disabled=true;$("nextNav").textContent="查察站點已全部開啟";}
+ else $("nextNav").textContent=`導航至下一支（${navIndex+1}/${route.length}）`;
+};
+load(); // 試作版不註冊 service worker，避免快取舊版
+</script><script>(()=> {
+const $=id=>document.getElementById(id);let adminToken="",rows=[];
+const base="https://fire-hydrant-navigation-new.netlify.app/.netlify/functions/api/";
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function request(path,method="GET",data=null){
+ const headers={Authorization:"Bearer "+adminToken};if(data!==null)headers["Content-Type"]="application/json";
+ const r=await fetch(base+path,{method,headers,body:data===null?undefined:JSON.stringify(data)});
+ const d=await r.json();if(!r.ok)throw Error(d.error||"操作失敗");return d;
+}
+$("openAdminBtn").onclick=()=>{$("app").hidden=true;$("adminLogin").hidden=false;$("adminPass").value="";};
+$("adminCancelBtn").onclick=()=>{$("adminLogin").hidden=true;$("app").hidden=false;};
+$("adminLoginBtn").onclick=async()=>{
+ $("adminLoginMsg").textContent="驗證中…";
+ try{const r=await fetch(base+"admin-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passcode:$("adminPass").value})});const d=await r.json();if(!r.ok)throw Error(d.error||"登入失敗");adminToken=d.token;$("adminLogin").hidden=true;$("adminPanel").hidden=false;await refresh();}
+ catch(e){$("adminLoginMsg").textContent=e.message;}
+};
+$("adminCloseBtn").onclick=()=>{$("adminPanel").hidden=true;$("app").hidden=false;adminToken="";};
+async function refresh(){try{const d=await request("hydrants");rows=d.hydrants;render();$("adminStatus").textContent="目前 "+rows.length+" 支消防栓，雲端資料讀取成功。";await refreshLoginStats();}catch(e){$("adminStatus").textContent=e.message;}}
+async function refreshLoginStats(){
+ try{
+  const d=await request("login-stats");
+  $("loginTotal").textContent=d.total;
+  $("loginToday").textContent=d.today;
+  $("loginMonth").textContent=d.month;
+  $("loginUsers").textContent=d.userTotal;
+  $("loginRecent").innerHTML="<h4>最近登入紀錄（最多100筆）</h4>"+(d.recent.length?d.recent.map(x=>'<div class="hydrant-row"><span>'+esc(new Date(x.at).toLocaleString("zh-TW"))+'</span><b>'+(x.role==="admin"?"管理員":"消防人員")+'</b></div>').join(""):"<p>目前尚無登入紀錄</p>");
+ }catch(e){$("loginRecent").textContent=e.message;}
+}
+$("refreshLoginStats").onclick=refreshLoginStats;
+function render(){
+ const q=$("adminSearch").value.trim().toLowerCase();
+ const found=rows.filter(x=>[x.mapName,x.hydrantNo,x.type,x.address,x.district].some(v=>String(v).toLowerCase().includes(q)));
+ $("adminList").innerHTML=found.map(x=>'<article class="hydrant-row"><div><b>'+esc(x.mapName)+'｜編號 '+esc(x.hydrantNo)+'</b><p>'+esc(x.type)+'｜'+esc(x.address)+'</p><small>'+esc(x.outlet)+'｜'+x.lng+', '+x.lat+'</small></div><div class="row-actions"><button class="secondary" data-edit="'+esc(encodeURIComponent(x.mapName+"|"+x.hydrantNo))+'">修改</button><button class="danger" data-del="'+esc(encodeURIComponent(x.mapName+"|"+x.hydrantNo))+'">刪除</button></div></article>').join("")||"<p>沒有符合資料</p>";
+ $("adminList").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>edit(decodeURIComponent(b.dataset.edit)));
+ $("adminList").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>remove(decodeURIComponent(b.dataset.del)));
+}
+$("adminSearch").oninput=render;
+function clearForm(){$("hydrantForm").reset();$("originalId").value="";$("fDistrict").value="鹽水區";$("fOutlet").value="單口";$("hydrantEditor").hidden=true;}
+function edit(id){
+ const x=rows.find(v=>v.mapName+"|"+v.hydrantNo===id);if(!x)return;
+ $("editorTitle").textContent="修改消防栓";$("originalId").value=id;
+ $("fMapName").value=x.mapName;$("fHydrantNo").value=x.hydrantNo;$("fType").value=x.type;$("fDistrict").value=x.district;$("fOutlet").value=x.outlet;$("fLng").value=x.lng;$("fLat").value=x.lat;$("fAddress").value=x.address;
+ $("hydrantEditor").hidden=false;$("hydrantEditor").scrollIntoView({behavior:"smooth"});
+}
+$("newHydrantBtn").onclick=()=>{clearForm();$("editorTitle").textContent="新增消防栓";$("hydrantEditor").hidden=false;$("hydrantEditor").scrollIntoView({behavior:"smooth"});};
+$("cancelEditBtn").onclick=clearForm;
+$("hydrantForm").onsubmit=async e=>{
+ e.preventDefault();
+ const data={originalId:$("originalId").value,mapName:$("fMapName").value,hydrantNo:$("fHydrantNo").value,type:$("fType").value,district:$("fDistrict").value,outlet:$("fOutlet").value,lng:Number($("fLng").value),lat:Number($("fLat").value),address:$("fAddress").value};
+ try{const editing=!!data.originalId;await request("hydrants",editing?"PUT":"POST",data);clearForm();await refresh();$("adminStatus").textContent=editing?"修改成功，已保存雲端。":"新增成功，已保存雲端。";}
+ catch(err){$("adminStatus").textContent=err.message;}
+};
+async function remove(id){
+ const x=rows.find(v=>v.mapName+"|"+v.hydrantNo===id);if(!x)return;
+ if(window.__pendingDelete!==id){window.__pendingDelete=id;$("adminStatus").textContent="確定刪除？地圖編號："+x.mapName+"，消防栓編號："+x.hydrantNo+"，地址："+x.address+"。再按一次「刪除」確認，刪除後會同步保存。";return;}window.__pendingDelete=null;
+ try{await request("hydrants/"+encodeURIComponent(id),"DELETE");await refresh();$("adminStatus").textContent="刪除完成，雲端資料已更新。";}
+ catch(e){$("adminStatus").textContent=e.message;}
+}
+$("backupBtn").onclick=async()=>{
+ try{const d=await request("backup"),blob=new Blob([JSON.stringify(d,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="消防栓資料備份_"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);$("adminStatus").textContent="備份完成，共 "+d.count+" 筆。";}
+ catch(e){$("adminStatus").textContent=e.message;}
+};
+})();</script>
+</body></html>
