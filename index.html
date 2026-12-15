@@ -110,7 +110,7 @@ footer .sep{margin:0 6px;color:#b7c4bc}
 </div>
 </section>
 </main>
-<footer>累計查詢次數 <span id="visitCount">--</span><span class="sep">｜</span>版本 v1.8<span class="sep">｜</span>資料參考：臺南市消防局消防資訊系統<span class="sep">｜</span>系統建立：2026-11-11<span class="sep">｜</span>最後更新：2026-12-15
+<footer>累計查詢次數 <span id="visitCount">--</span><span class="sep">｜</span>版本 v1.9<span class="sep">｜</span>資料參考：臺南市消防局消防資訊系統<span class="sep">｜</span>系統建立：2026-11-11<span class="sep">｜</span>最後更新：2026-12-15
 <div><button type="button" id="feedbackToggle" aria-expanded="false" aria-controls="feedbackForm">建議及問題回報</button></div>
 <form class="feedback-form" id="feedbackForm" hidden novalidate>
 <label for="feedbackWho">單位／姓名</label>
@@ -508,15 +508,11 @@ if(usageDetails&&usageState){usageDetails.addEventListener("toggle",function(){u
   if(!w){showStatus("請填寫單位／姓名","err");who.focus();return;}
   if(!c){showStatus("請填寫建議／回報內容","err");content.focus();return;}
   submit.disabled=true;submit.textContent="送出中…";showStatus("","");
-  var frame=document.createElement("iframe");frame.name="feedbackFrame";frame.style.display="none";document.body.appendChild(frame);
-  var f=document.createElement("form");f.method="POST";f.action="https://formsubmit.co/68dc52963edab558f10a7bd04b64af19";f.target="_self";f.style.display="none";
-  [["單位/姓名",w],["建議/回報內容",c],["_subject","臺南消防第一大隊水源智慧查詢系統-建議回報"],["_template","table"],["_captcha","false"],["_next","https://toyoyogo-cloud.github.io/fire-hydrant-test/?feedback=ok"]].forEach(function(p){
-   var inp=document.createElement("input");inp.name=p[0];inp.value=p[1];f.appendChild(inp);});
-  document.body.appendChild(f);
-  var done=false;
-  frame.onload=function(){if(done)return;done=true;who.value="";content.value="";showStatus("已送出，謝謝回報","ok");submit.disabled=false;submit.textContent="送出回報";};
-  f.submit();
-  setTimeout(function(){if(!done){done=true;showStatus("已送出，謝謝回報","ok");submit.disabled=false;submit.textContent="送出回報";}},15000);
+  fetch("https://formsubmit.co/ajax/68dc52963edab558f10a7bd04b64af19",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({"單位/姓名":w,"建議/回報內容":c,"_subject":"臺南消防第一大隊水源智慧查詢系統-建議回報","_template":"table","_captcha":"false"})})
+  .then(function(r){return r.json().catch(function(){return {};}).then(function(d){if(!r.ok||!(d.success===true||d.success==="true"))throw new Error("fail");});})
+  .then(function(){who.value="";content.value="";showStatus("已送出，謝謝回報","ok");})
+  .catch(function(){showFallback(w,c);})
+  .then(function(){submit.disabled=false;submit.textContent="送出回報";});
  });
 })();
 </script></body></html>
