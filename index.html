@@ -19,13 +19,13 @@
 .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:800;line-height:1.5;letter-spacing:.02em}
 .badge-nearest{background:#067647;color:#fff;font-size:14px;box-shadow:0 1px 4px rgba(6,118,71,.4)}
 .badge-single{background:#9f2d20;color:#fff}
-.badge-double{background:#6d28d9;color:#fff}
-.badge-under{background:#0f766e;color:#fff}
+.badge-double{background:#9f2d20;color:#fff}
+.badge-under{background:#facc15;color:#422006}
 .badge-unknown{background:#667085;color:#fff}
 /* 地圖消防栓圖示＋自訂編號（放大到 zoom 15 以上才顯示編號，避免 263 支擁擠） */
 .hydrant-marker{background:transparent;border:0}
-.hydrant-pin{display:flex;flex-direction:column;align-items:center;width:48px}
-.hydrant-pin svg{width:26px;height:26px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.hydrant-pin{display:flex;flex-direction:column;align-items:center;width:34px}
+.hydrant-pin svg{width:24px;height:24px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 .hydrant-no{display:none;margin-top:1px;background:#fff;color:#7c271c;border:1.5px solid #9f2d20;border-radius:999px;padding:0 5px;font-size:11px;font-weight:800;line-height:1.55;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 #map.show-hydrant-nos .hydrant-no{display:block}
 
@@ -36,7 +36,7 @@
 .leaflet-popup-content{font-size:14px;line-height:1.6;min-width:200px}
 .map-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:10px 14px 0;font-size:15px;font-weight:600;color:#33473e}
 .map-legend .dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
-.dot-single{background:#9f2d20}.dot-double{background:#6d28d9}.dot-under{background:#0f766e}
+.dot-single{background:#9f2d20}.dot-under{background:#eab308}
 .person-legend{display:inline-flex;vertical-align:-6px;margin-right:4px}
 .person-legend svg{width:22px;height:22px}
 .person-marker{background:transparent;border:0}
@@ -48,6 +48,8 @@
 #nearbyLabel.query{color:#1e3a5f}
 #nearbyCount{font-size:15px;color:#48645a;font-weight:600}
 #stops li[data-key]{cursor:pointer}
+#toggleListMode{width:auto;margin:0;padding:8px 14px;font-size:14px}
+#toggleListMode[hidden]{display:none}
 </style>
 <title>消防栓智慧查察導航</title>
 </head>
@@ -77,17 +79,17 @@
 <select id="unit"><option value="鹽水分隊" selected>鹽水分隊</option><option value="新營分隊">新營分隊</option><option value="後壁分隊">後壁分隊</option><option value="白河分隊">白河分隊</option><option value="柳營分隊">柳營分隊</option><option value="東山分隊">東山分隊</option><option value="東原分隊">東原分隊</option><option value="關嶺分隊">關嶺分隊</option></select>
 <label for="zone">查察範圍</label>
 <select id="zone"><option value="ALL">全區（不分梯次）</option></select>
-<p class="hint">查察路線以目前位置為起點：按「取得目前位置（GPS）」並允許定位權限即可；也可直接點選或長按地圖任一處設定目前位置，下方清單會顯示附近消防栓。地圖放大後，消防栓圖示下方會顯示自訂編號。</p>
+<p class="hint">查察路線以目前位置為起點：按「取得目前位置（GPS）」並允許定位權限即可；也可直接點選或長按地圖任一處設定目前位置，下方清單會只顯示附近最近 25 支。地圖放大後，消防栓圖示下方會顯示自訂編號。</p>
 <p id="status" class="msg">正在載入消防栓資料…</p><div id="summary"></div><button id="openAdminBtn" class="secondary">管理中心（管理員專用）</button>
 </div>
 <div id="map"></div>
-<div class="map-legend" aria-label="地圖顏色說明"><span><span class="person-legend" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M11 17a9 8 0 0 1 18 0z" fill="#fbbf24" stroke="#92400e" stroke-width="1.4"/><rect x="6" y="17" width="28" height="4" rx="2" fill="#d97706" stroke="#92400e" stroke-width="1"/><circle cx="20" cy="12.5" r="2.4" fill="#fff" stroke="#92400e" stroke-width="1"/><circle cx="20" cy="25" r="4.2" fill="#1e3a5f"/><path d="M10 39c0-6 4-9.5 10-9.5S30 33 30 39z" fill="#1e3a5f"/><rect x="13.5" y="34.5" width="13" height="2.4" fill="#fbbf24"/></svg></span>目前位置</span><span><i class="dot dot-single"></i>地上單口</span><span><i class="dot dot-double"></i>地上雙口</span><span><i class="dot dot-under"></i>地下式</span><span class="legend-hint">點選或長按地圖可設定目前位置｜點擊下方卡片可連動地圖</span></div>
-<div class="nearby-stats"><span id="nearbyLabel">尚未設定目前位置</span><span id="nearbyCount">點地圖任一處，顯示附近消防栓</span></div>
+<div class="map-legend" aria-label="地圖顏色說明"><span><span class="person-legend" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M11 17a9 8 0 0 1 18 0z" fill="#fbbf24" stroke="#92400e" stroke-width="1.4"/><rect x="6" y="17" width="28" height="4" rx="2" fill="#d97706" stroke="#92400e" stroke-width="1"/><circle cx="20" cy="12.5" r="2.4" fill="#fff" stroke="#92400e" stroke-width="1"/><circle cx="20" cy="25" r="4.2" fill="#1e3a5f"/><path d="M10 39c0-6 4-9.5 10-9.5S30 33 30 39z" fill="#1e3a5f"/><rect x="13.5" y="34.5" width="13" height="2.4" fill="#fbbf24"/></svg></span>目前位置</span><span><i class="dot dot-single"></i>地上式</span><span><i class="dot dot-under"></i>地下式</span><span class="legend-hint">點選或長按地圖可設定目前位置｜點擊下方卡片可連動地圖</span></div>
+<div class="nearby-stats"><span id="nearbyLabel">尚未設定目前位置</span><span id="nearbyCount">點地圖任一處，顯示附近消防栓</span><button id="toggleListMode" class="secondary" hidden>顯示全部</button></div>
 <div class="panel">
 <h3>查察順序</h3>
 <ol id="stops"></ol>
 <button id="nextNav" disabled>導航至下一支</button>
-<p class="hint">全區：清單依距離排序，附近最近 5 支會特別標註「最近第1～5支」。指定梯次：使用道路網路最佳化查察順序。實際通行狀況仍以現場及導航為準。</p>
+<p class="hint">點地圖或 GPS 定位後，清單只顯示附近最近 25 支（依距離排序）；全區模式會特別標註最近 5 支，指定梯次不標註。按「顯示全部」或選擇梯次，清單改依四碼圖號順序排列。實際通行狀況仍以現場及導航為準。</p>
 </div>
 </section>
 </main>
@@ -145,16 +147,15 @@ function listItemHtml(h,i,nearestRank=0){
  return `<li data-key="${esc(h.mapName)}|${esc(h.hydrantNo)}"${nearestRank?' class="nearest-five"':""}><div class="row-top">${nearest}${specBadges(h)}</div><b>${i+1}. ${esc(h.mapName)}（編號 ${esc(h.hydrantNo)}）</b><br><small>${esc(h.type)}｜${esc(h.address)}</small><br><small>方位 ${bearingText(current,h)}｜距離 ${distText(current,h)}</small><br>${actionLinks(h)}</li>`;
 }
 function specColor(h){
- const t=String(h.type||""),outlet=String(h.outlet||"");
- if(t.includes("地下"))return{main:"#0f766e",dark:"#115e59",darker:"#042f2e",light:"#5eead4"};
- if(t.includes("地上")&&outlet.includes("雙"))return{main:"#6d28d9",dark:"#5b21b6",darker:"#3b0764",light:"#c4b5fd"};
+ const t=String(h.type||"");
+ if(t.includes("地下"))return{main:"#eab308",dark:"#a16207",darker:"#713f12",light:"#fef08a"};
  if(t.includes("地上"))return{main:"#9f2d20",dark:"#7c271c",darker:"#5c1d14",light:"#e8a598"};
  return{main:"#667085",dark:"#475467",darker:"#344054",light:"#d0d5dd"};
 }
 function hydrantIcon(h){
- const no=esc(h.hydrantNo||h.mapName||""),c=specColor(h);
+ const no=esc(h.mapName||h.hydrantNo||""),c=specColor(h);
  const svg=`<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="4" r="2.6" fill="${c.dark}" stroke="#fff" stroke-width="1.2"/><path d="M11 11a5 5 0 0 1 10 0z" fill="${c.main}" stroke="#fff" stroke-width="1.2"/><rect x="11" y="11" width="10" height="13" rx="1.5" fill="${c.main}" stroke="#fff" stroke-width="1.2"/><rect x="4" y="14" width="24" height="5" rx="2.5" fill="${c.dark}" stroke="#fff" stroke-width="1.2"/><circle cx="6.5" cy="16.5" r="1.8" fill="${c.light}"/><circle cx="25.5" cy="16.5" r="1.8" fill="${c.light}"/><circle cx="16" cy="16.5" r="2.4" fill="#fff" stroke="${c.dark}" stroke-width="1.2"/><rect x="9" y="24" width="14" height="3" rx="1" fill="${c.dark}" stroke="#fff" stroke-width="1.2"/><rect x="7" y="27.5" width="18" height="3" rx="1" fill="${c.darker}" stroke="#fff" stroke-width="1.2"/></svg>`;
- return L.divIcon({className:"hydrant-marker",html:`<div class="hydrant-pin">${svg}<span class="hydrant-no" style="color:${c.dark};border-color:${c.main}">${no}</span></div>`,iconSize:[48,50],iconAnchor:[24,30],popupAnchor:[0,-30]});
+ return L.divIcon({className:"hydrant-marker",html:`<div class="hydrant-pin">${svg}<span class="hydrant-no" style="color:${c.dark};border-color:${c.main}">${no}</span></div>`,iconSize:[34,44],iconAnchor:[17,26],popupAnchor:[0,-26]});
 }
 function personIcon(){
  const svg=`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 17a9 8 0 0 1 18 0z" fill="#fbbf24" stroke="#92400e" stroke-width="1.4"/><rect x="6" y="17" width="28" height="4" rx="2" fill="#d97706" stroke="#92400e" stroke-width="1"/><circle cx="20" cy="12.5" r="2.4" fill="#fff" stroke="#92400e" stroke-width="1"/><circle cx="20" cy="25" r="4.2" fill="#1e3a5f"/><path d="M10 39c0-6 4-9.5 10-9.5S30 33 30 39z" fill="#1e3a5f"/><rect x="13.5" y="34.5" width="13" height="2.4" fill="#fbbf24"/></svg>`;
@@ -167,29 +168,59 @@ function updateHydrantNos(){
 function renderAllMarkers(){
  if(!map||typeof L==="undefined")return;
  markers.forEach(m=>map.removeLayer(m));markers=[];
- hydrants.forEach(h=>{const m=L.marker([h.lat,h.lng],{icon:hydrantIcon(h)}).addTo(map).bindPopup(popupHtml(h));m._hydrantKey=h.mapName+"|"+h.hydrantNo;markers.push(m)});
+ hydrants.forEach(h=>{const m=L.marker([h.lat,h.lng],{icon:hydrantIcon(h)}).addTo(map).bindPopup(popupHtml(h));m._hydrantKey=h.mapName+"|"+h.hydrantNo;m._hydrant=h;m.on("click",()=>{if(pickingLocation){pickingLocation=false;setCurrent(h.lat,h.lng,"手動");}});markers.push(m)});
 }
 let currentSource="",currentAccuracy=null;
-function updateNearbyStats(pool,shown){
+let listMode="all"; // "nearby"=只顯示附近25支(依距離)；"all"=全部依四碼圖號排序
+function byMapName(a,b){
+ const na=parseInt(a.mapName,10),nb=parseInt(b.mapName,10);
+ if(!Number.isNaN(na)&&!Number.isNaN(nb)&&na!==nb)return na-nb;
+ return String(a.mapName).localeCompare(String(b.mapName),"en",{numeric:true});
+}
+function updateToggle(){
+ const btn=$("toggleListMode");if(!btn)return;
+ btn.hidden=!current;
+ btn.textContent=listMode==="nearby"?"顯示全部（依圖號排序）":"顯示附近 25 支";
+}
+function updateNearbyStats(pool,shown,nearby){
  const label=$("nearbyLabel"),count=$("nearbyCount");
  if(!label||!count)return;
+ updateToggle();
  if(!current){label.textContent="尚未設定目前位置";label.className="query";count.textContent="點地圖任一處，顯示附近消防栓";return}
  if(currentSource==="GPS"){label.textContent="目前位置（GPS"+(currentAccuracy?" ±"+Math.round(currentAccuracy)+"m":"")+"）";label.className=""}
  else{label.textContent="目前位置（手動點選）";label.className="query"}
  const within=pool.filter(h=>dist(current,h)<=0.5).length;
- count.textContent="500m 內共 "+within+" 支（顯示 "+shown+" 支）";
+ count.textContent="500m 內共 "+within+" 支（"+(nearby?"顯示附近最近 "+shown+" 支":"顯示全部 "+shown+" 支，依圖號排序")+"）";
 }
 function renderAllList(){
  const zone=$("zone").value||"ALL";
  const pool=zone==="ALL"?hydrants:hydrants.filter(h=>h.type===zone);
- const sorted=current?pool.slice().sort((a,b)=>dist(current,a)-dist(current,b)):pool;
- const items=current?sorted.slice(0,25):sorted;
- updateNearbyStats(pool,items.length);
+ const nearby=listMode==="nearby"&&!!current;
+ route=[];navIndex=0;routeOrigin=null;
+ $("nextNav").disabled=true;$("nextNav").textContent="導航至下一支";
+ let items,rankOf=null;
+ if(nearby){
+  items=pool.slice().sort((a,b)=>dist(current,a)-dist(current,b)||byMapName(a,b)).slice(0,25);
+ }else{
+  items=pool.slice().sort(byMapName);
+  // 顯示全部時，全區仍標註最近5支（依距離名次）；指定梯次不標註
+  if(zone==="ALL"&&current){
+   rankOf=new Map(pool.slice().sort((a,b)=>dist(current,a)-dist(current,b)||byMapName(a,b)).slice(0,5).map((h,i)=>[h.mapName+"|"+h.hydrantNo,i+1]));
+  }
+ }
+ updateNearbyStats(pool,items.length,nearby);
  if(!items.length){$("stops").innerHTML="<li>此範圍尚無資料，待座標匯入</li>";return}
- const markNearest=zone==="ALL"&&!!current;
- const hint=(zone==="ALL"&&!current)?'<li class="nearest-hint">先取得目前位置（GPS），或點選地圖任一處設定目前位置，全區清單會特別標註附近最近 5 支。</li>':"";
- $("stops").innerHTML=hint+items.map((h,i)=>listItemHtml(h,i,markNearest&&i<5?i+1:0)).join("");
+ const hint=(zone==="ALL"&&!current)?'<li class="nearest-hint">先取得目前位置（GPS），或點選地圖任一處設定目前位置，清單會只顯示附近最近 25 支並特別標註最近 5 支。</li>':"";
+ $("stops").innerHTML=hint+items.map((h,i)=>{
+  const rank=nearby?(zone==="ALL"&&i<5?i+1:0):(rankOf?rankOf.get(h.mapName+"|"+h.hydrantNo)||0:0);
+  return listItemHtml(h,i,rank);
+ }).join("");
 }
+$("toggleListMode").onclick=()=>{
+ listMode=listMode==="nearby"?"all":"nearby";
+ renderAllList();
+ msg(listMode==="nearby"?"清單已切換為附近最近 25 支（依距離排序）":"清單已顯示全部，依四碼圖號順序排列");
+};
 function msg(t){$("status").textContent=t}
 async function load(){
  msg("正在載入消防栓資料…");
@@ -244,24 +275,29 @@ function applyUnit(){
  }
 }
 $("unit").onchange=applyUnit;
-$("zone").onchange=renderAllList;
+$("zone").onchange=()=>{listMode=($("zone").value==="ALL"&&current)?"nearby":"all";renderAllList();};
 // ---- GPS 定位：高精度失敗自動改一般精度重試；權限被擋時可手動點地圖 ----
 let currentMarker=null,pickingLocation=false,locating=false;
-let accuracyCircle=null;
+let accuracyCircle=null,rangeCircle=null;
 function setCurrent(lat,lng,source,accuracy){
+ listMode="nearby";
  current={lat:lat,lng:lng,name:"目前位置"};
  currentSource=source;currentAccuracy=accuracy||null;
  if(map&&typeof L!=="undefined"){
   if(currentMarker)map.removeLayer(currentMarker);
   if(accuracyCircle)map.removeLayer(accuracyCircle);
+  if(rangeCircle)map.removeLayer(rangeCircle);
   if(source==="GPS"&&accuracy)accuracyCircle=L.circle([lat,lng],{radius:accuracy,color:"#1e3a5f",weight:1,fillColor:"#1e3a5f",fillOpacity:.12}).addTo(map);
+  rangeCircle=L.circle([lat,lng],{radius:500,color:"#1e3a5f",weight:2,dashArray:"6 6",fillColor:"#3b82f6",fillOpacity:.08}).addTo(map);
   currentMarker=L.marker([lat,lng],{icon:personIcon(),zIndexOffset:1000}).addTo(map).bindPopup(source==="GPS"?"目前位置（GPS"+(accuracy?"，±"+Math.round(accuracy)+"m":"")+"）":"目前位置（手動點選）");
-  if(source==="GPS"){map.setView([lat,lng],Math.max(map.getZoom(),16));updateHydrantNos();}
+  map.fitBounds(rangeCircle.getBounds(),{padding:[20,20]});updateHydrantNos();
  }
- renderAllMarkers();renderAllList();
+ if(markers.length===hydrants.length&&markers.every(m=>m._hydrant))markers.forEach(m=>m.setPopupContent(popupHtml(m._hydrant)));
+ else renderAllMarkers();
+ renderAllList();
  msg(source==="GPS"
-  ?"已取得目前位置（GPS"+(accuracy?"，誤差約 "+Math.round(accuracy)+" 公尺":"")+"），清單已依距離顯示附近消防栓，可選擇全區或指定梯次進行查察"
-  :"已設定目前位置，清單已依距離顯示附近消防栓（最近 25 支），點清單卡片可連動地圖");
+  ?"已取得目前位置（GPS"+(accuracy?"，誤差約 "+Math.round(accuracy)+" 公尺":"")+"），下方清單只顯示附近最近 25 支，可選擇全區或指定梯次進行查察"
+  :"已設定目前位置，下方清單只顯示附近最近 25 支（依距離排序），點清單卡片可連動地圖");
 }
 function gpsErrorText(e){
  if(e&&e.code===1)return "無法取得定位：定位權限被拒絕。在 Safari 請到「設定 → 隱私權與安全性 → 定位服務」確認已開啟，並允許 Safari 網站使用定位，再重新整理頁面試一次。已自動切換手動模式，也可直接在下方地圖點一下你目前所在的位置，方位、距離與排序會照常計算。";
@@ -327,12 +363,12 @@ function renderRoute(start,items,routeMeta=null,quickMode=false){
  markers.forEach(m=>map.removeLayer(m));markers=[];
  const bounds=[[start.lat,start.lng]];
  items.forEach((h,i)=>{
-  const m=L.marker([h.lat,h.lng],{icon:hydrantIcon(h)}).addTo(map).bindPopup(popupHtml(h,i));m._hydrantKey=h.mapName+"|"+h.hydrantNo;
+  const m=L.marker([h.lat,h.lng],{icon:hydrantIcon(h)}).addTo(map).bindPopup(popupHtml(h,i));m._hydrantKey=h.mapName+"|"+h.hydrantNo;m._hydrant=h;
   markers.push(m);bounds.push([h.lat,h.lng]);
  });
  L.marker([start.lat,start.lng],{icon:personIcon(),zIndexOffset:1000}).addTo(map).bindPopup(start.name||"目前位置");
  map.fitBounds(bounds,{padding:[20,20]});updateHydrantNos();
- $("stops").innerHTML=items.map((h,i)=>listItemHtml(h,i,quickMode&&i<5?i+1:0)).join("");updateNearbyStats(items,items.length);
+ $("stops").innerHTML=items.map((h,i)=>listItemHtml(h,i,quickMode&&i<5?i+1:0)).join("");listMode=quickMode?"nearby":"all";updateNearbyStats(items,items.length,quickMode);
  navIndex=0;route=items;routeOrigin=start;
  $("nextNav").disabled=!route.length;
  $("nextNav").textContent=route.length?"導航至下一支":"沒有可查察的消防栓";
@@ -345,15 +381,15 @@ $("plan").onclick=async()=>{
  if(!candidates.length){msg($("unit").value+"：此單位尚無資料，待座標匯入");return}
  const mode="目前 GPS";
  if(zone==="ALL"){
-  const ordered=candidates.map(h=>({...h,_approxKm:dist(start,h)})).sort((a,b)=>a._approxKm-b._approxKm);
+  const ordered=candidates.map(h=>({...h,_approxKm:dist(start,h)})).sort((a,b)=>a._approxKm-b._approxKm||byMapName(a,b));
   renderRoute(start,ordered,null,true);
   $("summary").textContent="全區快速搜尋｜共 "+ordered.length+" 支｜起點：目前 GPS｜前 5 支為最近消防栓";
   msg("全區快速搜尋完成：依直線距離顯示最近消防栓（不消耗 API 額度）");
   return;
  }
  // 指定梯次依原始地圖編號排序，保留分隊既有且熟悉的查察動線。
- candidates.sort((a,b)=>String(a.mapName).localeCompare(String(b.mapName),"en",{numeric:true}));
- $("plan").disabled=true;msg("正在依消防栓編號排列，並估算道路距離與行車時間…");
+ candidates.sort(byMapName);
+ $("plan").disabled=true;msg("正在依四碼圖號排列，並估算道路距離與行車時間…");
  try{
   const payload={start:{lat:start.lat,lng:start.lng},returnToStart:false,hydrants:candidates.map((h,i)=>({id:i+1,lng:h.lng,lat:h.lat}))};
   const response=await fetch(API_BASE+"/route-optimize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
@@ -366,7 +402,7 @@ $("plan").onclick=async()=>{
   const km=result.distanceMeters!=null?(result.distanceMeters/1000).toFixed(1):"—";
   const mins=result.durationSeconds!=null?Math.round(result.durationSeconds/60):"—";
   $("summary").textContent=zone+"｜共 "+ordered.length+" 支｜起點："+mode+"｜道路估算 "+km+" 公里／約 "+mins+" 分鐘";
-  msg("已依消防栓編號完成查察順序；距離與時間依道路網路估算，非即時路況");
+  msg("已依四碼圖號完成查察順序；距離與時間依道路網路估算，非即時路況");
  }catch(e){msg(e.message||"路線規劃失敗");}
  finally{$("plan").disabled=false;}
 };
